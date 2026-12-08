@@ -60,11 +60,12 @@ and Docker service definitions.
 **Recounted:** **76** repositories, **23** archived, **7** forks, **64**
 public, **47** last pushed before 2025-01-01 — the same as the first draft.
 
-**Proposed now:** **45** leave (20 of them already archived), **21** archive,
-**5** update, **5** delete. Twelve proposals changed from the first draft:
+**Proposed now:** **45** leave (20 of them already archived), **20** archive,
+**5** update, **6** delete. Thirteen proposals changed from the first draft:
 
-- **5 to delete.** binenv (nothing of yours is left only in the fork),
-  newdotfiles (a former employer's code, not your dotfiles), and three
+- **6 to delete.** binenv (nothing of yours is left only in the fork),
+  newdotfiles (a former employer's code, not your dotfiles), where
+  (superseded by the `where` shell function in this repo), and three
   already-archived repos that are one-commit imports of other authors' CPAN
   modules: Config-Crontab, Template-Alloy, Test-Legal.
 - **5 to archive.** ado-pipeline-doc, aider, cff, formike, gollum-config:
