@@ -30,6 +30,7 @@
 !terraform
 !tmux
 !vim
+!where
 !zzz-check-dotfiles
 !zzz-check-dotfiles-remote
 !zzz-check-dotvim

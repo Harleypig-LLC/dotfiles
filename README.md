@@ -265,6 +265,7 @@ for specific tools:
 - **`less`**: Less pager configuration
 - **`tmux`**: Tmux configuration
 - **`vim`**: Vim configuration
+- **`where`**: `where`, say how a name resolves and where it is defined
 
 **Completion:**
 

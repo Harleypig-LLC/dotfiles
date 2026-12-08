@@ -1,0 +1,116 @@
+# shellcheck shell=bash
+
+#-----------------------------------------------------------------------------
+# where — say how each name resolves, and where it is defined.
+#
+#   where ls cd if ll
+#
+# One line per name: name:keyword, name:builtin, name:file:<path>,
+# name:function[:<line>:<path>], name:alias[:<line>:<path>], or
+# "<name> is not found". An alias defined in several searched files gets a
+# line for each.
+#
+# It is a function, not a script, because a child bash inherits neither the
+# caller's functions nor its aliases, so a script could classify neither.
+#
+# A function is located by bash itself (declare -F under extdebug); one not
+# read from a file (typed at the prompt, or made by eval) has no location. An
+# alias is located by searching the startup files below for its definition.
+
+# A shell function — interactive shells only.
+[[ $- == *i* ]] || return 0
+
+#-----------------------------------------------------------------------------
+where() {
+  local name type path line src def rx match key
+  local -a dirs matches found
+  local -A seen
+
+  # Unmatched patterns stay literal and are dropped by the -e test below.
+  local -a patterns=(
+    /etc/bash* /etc/profile* /etc/skel "$HOME"/.bash* "$HOME"/.profile*
+  )
+
+  # This setup defines its aliases in the dotfiles shell modules, not the
+  # classic ~/.bash* files, so search there too.
+  [[ -n $DOTFILES ]] \
+    && patterns+=("$DOTFILES/shell-startup" "$DOTFILES/config/shell-startup")
+
+  for path in "${patterns[@]}"; do
+    [[ -e $path ]] || continue
+    [[ $path == "$HOME/.bash_history" || $path == "$HOME/.bash_logout" ]] \
+      && continue
+    dirs+=("$path")
+  done
+
+  for name in "$@"; do
+    type=$(type -t "$name" 2> /dev/null)
+
+    case $type in
+      '') printf '%s is not found\n' "$name" ;;
+
+      keyword | builtin) printf '%s:%s\n' "$name" "$type" ;;
+
+      file) printf '%s:%s:%s\n' "$name" "$type" "$(type -p "$name")" ;;
+
+      function)
+        # The subshell keeps extdebug out of the caller's shell. Its output
+        # is "name line source"; the source may contain spaces.
+        src=$(
+          shopt -s extdebug
+          declare -F "$name"
+        )
+
+        src=${src#"$name" }
+        line=${src%% *}
+        src=${src#* }
+
+        # A function not read from a file reports a pseudo-source instead:
+        # "main" at the prompt, $0 under bash -c.
+        if [[ -f $src ]]; then
+          printf '%s:%s:%s:%s\n' "$name" "$type" "$line" "$(readlink -mns "$src")"
+
+        else
+          printf '%s:%s\n' "$name" "$type"
+        fi
+        ;;
+
+      alias)
+        def=$(alias "$name" | sed 's/^alias\s\+\([^=]*=\).*$/\1/')
+        rx='^(?:\s*[^#]*)?alias(?:\s+--)?\s+\Q'
+
+        matches=()
+        found=()
+        seen=()
+
+        ((${#dirs[@]})) \
+          && mapfile -t matches < <(grep -PHsrn -- "$rx$def" "${dirs[@]}")
+
+        # ~/.bashrc is often a link to $DOTFILES/shell-startup, so one
+        # definition can be reached twice; report each file and line once.
+        for match in "${matches[@]}"; do
+          path=$(readlink -mns "${match%%:*}")
+          match=${match#*:}
+          line=${match%%:*}
+          key="$path:$line"
+
+          [[ -n ${seen[$key]} ]] && continue
+
+          seen[$key]=1
+          found+=("$name:$type:$line:$path")
+        done
+
+        if ((${#found[@]})); then
+          printf '%s\n' "${found[@]}"
+
+        else
+          printf '%s:%s\n' "$name" "$type"
+        fi
+        ;;
+
+      *) printf 'Unexpected command type (%s) for %s.\n' "$type" "$name" >&2 ;;
+    esac
+  done
+
+  return 0
+}
