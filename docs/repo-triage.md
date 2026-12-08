@@ -167,7 +167,7 @@ GitHub description claims.
 | Test-Legal | yes | no | public | 2018-03-05 | One commit: an import of IOANNIS's Test::Legal from CPAN | **delete** (was leave) | No own work; the module lives on CPAN under its author | |
 | User-Times | yes | no | public | 2012-06-25 | utmp login-time reader, 3 commits, never released; 1 star | leave | Already archived | |
 | utahcode | no | yes | public | 2016-01-28 | Fork of divegeek/utahcode (Utah legal code); `master` matches upstream, branch `HB0225` holds 4 own commits from 2016 | archive | Fork with a little own work on a side branch | |
-| where | no | no | public | 2018-07-28 | An improved `which`; this repo's `bin/where` is the same script, since extended and tested | archive | Superseded by this repo's `bin/where` | |
+| where | no | no | public | 2018-07-28 | An improved `which`; this repo's `where` shell-startup module is the same script, since extended, tested and made a shell function | **delete** (was archive) | Superseded by the `where` function in this repo; operator decided 2026-12-08 | |
 | wiki.harleypig.com | no | no | private | 2024-10-21 | Personal Gollum wiki, 786 commits; harleydev serves it at `wiki.<domain>` behind Authelia (live); cloned in ~/projects/wikis | leave | Still served | |
 | xn--ysca.com | no | no | public | 2014-05-04 | One-page joke site (the punycode for ಠಠ.com), live (GitHub Pages); DNS managed in harleydev `domains/github-vars.tf` | leave | Live site | |
 

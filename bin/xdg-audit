@@ -539,11 +539,12 @@ sub current_mechanism {
   # unmanaged 'hardcoded' state.
   #
   # ICEBOX: alias/wrap current-mechanism detection (installation-method
-  # detection, `bin/where` classification, `type -t`, aliased command, wrapper
-  # on PATH) is Phase 3 of ADR-0004 and is ICEBOXED (2026-07-22) — near-zero
-  # demand (1 alias entry, 0 wrap) + no command field in the schema + the
-  # shell-context (bash -ic) constraint. Revisit only on a real alias/wrap
-  # entry. See docs/adr/0004 *Phase 3 status*.
+  # detection, the `where` shell function's classification, `type -t`,
+  # aliased command, wrapper on PATH) is Phase 3 of ADR-0004 and is
+  # ICEBOXED (2026-07-22) — near-zero demand (1 alias entry, 0 wrap) + no
+  # command field in the schema + the shell-context (bash -ic) constraint.
+  # Revisit only on a real alias/wrap entry. See docs/adr/0004 *Phase 3
+  # status*.
   return 'unknown' if $mech eq 'alias' || $mech eq 'wrap';
   return 'hardcoded';
 } ## end sub current_mechanism
