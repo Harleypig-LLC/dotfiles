@@ -12,4 +12,4 @@
 # Microsoft publishes this image only on mcr.microsoft.com, which the
 # global hadolint baseline does not list as a trusted registry.
 # hadolint ignore=DL3026
-FROM mcr.microsoft.com/dotnet/sdk:10.0.403-noble@sha256:de4fe90a98845d75910b9769662465c84de1a934665c431279d1382b2bddc02b
+FROM mcr.microsoft.com/dotnet/sdk:10.0.405-noble@sha256:aff8e56307cc2389d1b07d60a2d9512402361d445be6e24630e1edf89ae50bcd
