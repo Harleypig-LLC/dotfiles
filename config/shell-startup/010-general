@@ -147,13 +147,10 @@ alias g='grep --color=auto'
 #-----------------------------------------------------------------------------
 # https://unix.stackexchange.com/a/584733/9032
 
-# Revalidate for another 15 minutes
 # Echo expanded command
 # Run expanded command
 
 function sudo() {
-  command sudo -v
-
   if [[ $(type -t "$1") == "alias" ]]; then
     set -- bash -ic "$(alias "$1"); $(printf "%q " "$@")"
   fi
