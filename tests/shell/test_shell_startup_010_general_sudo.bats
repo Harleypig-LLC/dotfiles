@@ -11,6 +11,9 @@
 
 load ../helpers/common
 
+# --separate-stderr (the #763 leading-flag test) needs bats 1.5.
+bats_require_minimum_version 1.5.0
+
 setup() {
   load_bats_libs
   eval "$(source_funcs "$(dotfiles_root)/config/shell-startup/010-general" sudo)"
@@ -36,4 +39,15 @@ setup() {
 
   assert_failure 3
   assert_equal "$(cat "$BIN/sudo.args")" false
+}
+
+# #763 - type read a leading flag as its own option and printed
+# "type: -n: invalid option" to stderr before the command ran.
+@test "sudo wrapper writes nothing to stderr when the first argument is a flag" {
+  run --separate-stderr sudo -n true
+
+  assert_success
+  assert_output 'Executing: sudo -n true'
+  assert_equal "$stderr" ''
+  assert_equal "$(cat "$BIN/sudo.args")" '-n true'
 }

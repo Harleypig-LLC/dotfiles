@@ -151,7 +151,7 @@ alias g='grep --color=auto'
 # Run expanded command
 
 function sudo() {
-  if [[ $(type -t "$1") == "alias" ]]; then
+  if [[ $(type -t -- "$1") == "alias" ]]; then
     set -- bash -ic "$(alias "$1"); $(printf "%q " "$@")"
   fi
 
