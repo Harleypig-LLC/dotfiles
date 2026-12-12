@@ -112,7 +112,7 @@ how upstream hook repos are already structured).
 The one deferred design call above is settled: **the `meta` job keeps its
 pinned `shellcheck` / `shfmt` binaries** rather than moving to a batched
 `run-tools` pass over `code-tools`
-([#368](https://github.com/harleypig/dotfiles/issues/368)).
+([#368](https://github.com/Harleypig-LLC/dotfiles/issues/368)).
 
 - **The hand-sync cost the move would have removed is already gone.**
   `tests/shell/test_docker_wrapper.bats` asserts that `tests.yml`'s

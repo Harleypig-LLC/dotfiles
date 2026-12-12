@@ -172,4 +172,4 @@ GitHub description claims.
 | wiki.harleypig.com | no | no | private | 2024-10-21 | Personal Gollum wiki, 786 commits; harleydev serves it at `wiki.<domain>` behind Authelia (live); cloned in ~/projects/wikis | leave | Still served | |
 | xn--ysca.com | no | no | public | 2014-05-04 | One-page joke site (the punycode for ಠಠ.com), live (GitHub Pages); DNS managed in harleydev `domains/github-vars.tf` | leave | Live site | |
 
-[i373]: https://github.com/harleypig/dotfiles/issues/373
+[i373]: https://github.com/Harleypig-LLC/dotfiles/issues/373

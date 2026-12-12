@@ -16,7 +16,7 @@ Each entry states its **revisit condition**: a concrete trigger, or "on
 request only" (the classic `ICEBOX:` semantics).
 
 Created 2026-08-01 during the `TODO.md` → issues migration
-([#345](https://github.com/harleypig/dotfiles/issues/345)), which needed a
+([#345](https://github.com/Harleypig-LLC/dotfiles/issues/345)), which needed a
 destination for deferred items — `gh.md` *Legacy backlog → issues / ICEBOX*
 is explicit that a future/deferred task is **iceboxed, never issued**, and
 this repo had nowhere to put one.
@@ -69,7 +69,7 @@ before building anything.
 record of when each feature arrived — the [archived original][bashchanges-wa]
 (bash-hackers.org itself is dead) and its [community-maintained
 mirror][bashchanges-flokoe]
-([#390](https://github.com/harleypig/dotfiles/issues/390)).
+([#390](https://github.com/Harleypig-LLC/dotfiles/issues/390)).
 
 [bashchanges-wa]: https://web.archive.org/web/20230401195427/https://wiki.bash-hackers.org/scripting/bashchanges
 [bashchanges-flokoe]: https://flokoe.github.io/bash-hackers-wiki/scripting/bashchanges/
@@ -152,7 +152,7 @@ Rule of Three has not fired.
 `_inactive` and its leading `return 0` dropped) and a script turns out to be
 wanted in daily use.
 
-Rejected strand of [#359](https://github.com/harleypig/dotfiles/issues/359):
+Rejected strand of [#359](https://github.com/Harleypig-LLC/dotfiles/issues/359):
 whether to vendor any of taskwarrior's bundled helper scripts (hooks,
 add-ons, completion, editor syntax) into this repo, with a `SOURCE.md`.
 
@@ -174,7 +174,7 @@ scripts) is the ansible-stuff repo's job, not this one's.
 colour codes of different lengths, or mixes coloured and plain cells in the
 same column.
 
-Rejected strand of [#359](https://github.com/harleypig/dotfiles/issues/359):
+Rejected strand of [#359](https://github.com/Harleypig-LLC/dotfiles/issues/359):
 <https://github.com/LukeSavefrogs/column_ansi>, a `column(1)` replacement
 that ignores ANSI escape sequences when measuring width. Plain `column`
 counts the escape bytes, so colourised table cells can misalign.
@@ -192,7 +192,7 @@ aligned. The fail2ban tables use `column` too but are uncoloured.
 
 **Revisit if** `cleanpath` grows logic that bash expresses poorly.
 
-Rejected strand 1 of [#359](https://github.com/harleypig/dotfiles/issues/359),
+Rejected strand 1 of [#359](https://github.com/Harleypig-LLC/dotfiles/issues/359),
 measured 2026-10-02: whether to port `bin/cleanpath` to Perl, as a faster
 PATH dedup or a cleanpath rewrite in a second language.
 
@@ -200,23 +200,23 @@ A core-only Perl port took 8.6 ms per call. A fork-free bash version built
 on `cd -P` took about 7 ms. The current script takes about 45 ms, and it
 runs once per login. So Perl is slower than the bash fix and adds a second
 language to maintain. It also does nothing for the parallel WSL `/mnt`
-lookups that [#59](https://github.com/harleypig/dotfiles/pull/59) added.
+lookups that [#59](https://github.com/Harleypig-LLC/dotfiles/pull/59) added.
 The speed-up went to bash instead, in
-[#495](https://github.com/harleypig/dotfiles/issues/495).
+[#495](https://github.com/Harleypig-LLC/dotfiles/issues/495).
 
 ## pyscn for Python static analysis: rejected
 
 **Revisit if** a substantial first-party Python surface returns outside
 `tests/`.
 
-Rejected in [#390](https://github.com/harleypig/dotfiles/issues/390),
+Rejected in [#390](https://github.com/Harleypig-LLC/dotfiles/issues/390),
 2026-10-02: pyscn, a Python static analyser for dead code, unreachable code,
 clone (duplicate code) detection and complexity.
 
 It reported 0 findings on this repo's live Python, `tests/lint/prose_wrap.py`
 and `tests/python/test_prose_wrap.py`. Both are already clean under flake8,
 isort and yapf. Its complexity check duplicates flake8's built-in C901
-check, which [#496](https://github.com/harleypig/dotfiles/issues/496)
+check, which [#496](https://github.com/Harleypig-LLC/dotfiles/issues/496)
 enables. Its default excludes (`test_*.py`, `tests/**`) cover all of this
 repo's Python, so it scans nothing unless they are overridden. Its one
 unique check, unreachable code after `return`, has no instance here.
@@ -227,19 +227,19 @@ evaluated.
 
 **Revisit if** the operator wants a tmux plugin re-enabled.
 
-Rejected in [#436](https://github.com/harleypig/dotfiles/issues/436),
+Rejected in [#436](https://github.com/Harleypig-LLC/dotfiles/issues/436),
 2026-10-02: whether to vendor tpm, the tmux plugin manager, or carry it and
 the tmux plugins as a git submodule.
 
 Nothing would use it. The plugin stack has been disabled since
-[#330](https://github.com/harleypig/dotfiles/pull/330), the repo has had
+[#330](https://github.com/Harleypig-LLC/dotfiles/pull/330), the repo has had
 no submodules since 2025-09-01, and no plugins are installed. tpm is never
 needed for a vendored plugin, which loads with
 `run-shell <dir>/<plugin>.tmux`.
 
 If plugins come back, vendor each one under `config/tmux/plugins/<name>/`
 with a `SOURCE.md` in the
-[#389](https://github.com/harleypig/dotfiles/issues/389) format. The
+[#389](https://github.com/Harleypig-LLC/dotfiles/issues/389) format. The
 exception is tmux-menus. At about 12.5k lines and about 44 commits a year,
 it is cheaper to keep as a pinned, ignored clone than to vendor.
 
@@ -261,4 +261,4 @@ completions, the inputrc / run-help marker and the check-dotfiles port.
 When one of them is needed on Windows, file that one port as a small
 sub-issue of the epic.
 
-[i387]: https://github.com/harleypig/dotfiles/issues/387
+[i387]: https://github.com/Harleypig-LLC/dotfiles/issues/387
