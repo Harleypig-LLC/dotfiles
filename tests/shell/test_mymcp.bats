@@ -89,6 +89,19 @@ EOF
   assert_output --partial "ghcr.io/oraios/serena:latest serena start-mcp-server --transport stdio --enable-web-dashboard false"
 }
 
+@test "serena runs with its startup usage report turned off" {
+  make_stub "$STUB" docker
+
+  run env PROJECTS_DIR="$BATS_TEST_TMPDIR/projects" DOTFILES="$FAKE" \
+    "PATH=$STUB:$PATH" "$ROOT/bin/mymcp" serena
+  assert_success
+
+  # A docker option, so it must come before the image name to reach the
+  # container's environment rather than serena's argv.
+  run cat "$STUB/docker.args"
+  assert_output --partial "-e SERENA_USAGE_REPORTING=false ghcr.io/oraios/serena:latest"
+}
+
 @test "playwright dispatches to docker with the image, headless/isolated flags, and forwards extra args" {
   cat > "$STUB/docker" << EOF
 #!/usr/bin/env bash
