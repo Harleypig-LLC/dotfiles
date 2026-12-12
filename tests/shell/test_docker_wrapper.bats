@@ -1176,3 +1176,97 @@ exit 1'
   run cat "$STUB/docker.args"
   refute_output --partial "run"
 }
+
+#------------------------------------------------------------------------------
+# tfplan-view (#727): plans hold secrets in plain text, so the wrapper mounts
+# only the plan paths it is given, read-only, and nothing else.
+
+@test "tfplan-view mounts a NAME=PATH plan read-only and rewrites its path" {
+  make_stub "$STUB" docker
+  mkdir "$BATS_TEST_TMPDIR/plans"
+  printf '{}\n' > "$BATS_TEST_TMPDIR/plans/web.json"
+  plans=$(realpath "$BATS_TEST_TMPDIR/plans")
+  cd "$BATS_TEST_TMPDIR"
+
+  run env "PATH=$STUB:$PATH" "$ROOT/bin/tfplan-view" web=plans/web.json
+  assert_success
+
+  run cat "$STUB/docker.args"
+  assert_output --partial "--volume $plans/web.json:/host$plans/web.json:ro"
+  assert_output --partial "ghcr.io/harleypig-llc/tfplan-view:"
+  assert_output --partial " web=/host$plans/web.json"
+  # No repo mount, no network, nothing writable but a tmpfs.
+  refute_output --partial ":/mnt"
+  assert_output --partial "--network=none"
+  assert_output --partial "--read-only"
+}
+
+@test "tfplan-view mounts a DIR source and passes NAME=! through" {
+  make_stub "$STUB" docker
+  mkdir "$BATS_TEST_TMPDIR/plans"
+  plans=$(realpath "$BATS_TEST_TMPDIR/plans")
+  cd "$BATS_TEST_TMPDIR"
+
+  run env "PATH=$STUB:$PATH" "$ROOT/bin/tfplan-view" plans 'db=!'
+  assert_success
+
+  run cat "$STUB/docker.args"
+  assert_output --partial "--volume $plans:/host$plans:ro"
+  assert_output --partial " /host$plans db=!"
+}
+
+@test "tfplan-view leaves an option's value alone even when it names a path" {
+  make_stub "$STUB" docker
+  cd "$BATS_TEST_TMPDIR"
+  mkdir table
+
+  run env "PATH=$STUB:$PATH" "$ROOT/bin/tfplan-view" --format table x=!
+  assert_success
+
+  run cat "$STUB/docker.args"
+  assert_output --partial " --format table x=!"
+  refute_output --partial "/host"
+}
+
+@test "tfplan-view passes a missing plan path through, unmounted" {
+  make_stub "$STUB" docker
+  cd "$BATS_TEST_TMPDIR"
+
+  run env "PATH=$STUB:$PATH" "$ROOT/bin/tfplan-view" web=nowhere.json
+  assert_success
+
+  run cat "$STUB/docker.args"
+  assert_output --partial " web=nowhere.json"
+  refute_output --partial "--volume"
+}
+
+@test "tfplan-view returns the container's exit status" {
+  make_stub "$STUB" docker 1
+  cd "$BATS_TEST_TMPDIR"
+
+  run env "PATH=$STUB:$PATH" "$ROOT/bin/tfplan-view" x=!
+  assert_failure 1
+}
+
+@test "tfplan-view --interactive gets a TTY and stdin" {
+  make_stub "$STUB" docker
+  cd "$BATS_TEST_TMPDIR"
+
+  run env "PATH=$STUB:$PATH" "$ROOT/bin/tfplan-view" --interactive x=!
+  assert_success
+
+  run cat "$STUB/docker.args"
+  assert_output --partial "--interactive --tty"
+}
+
+@test "tfplan-view without --interactive or a terminal gets neither" {
+  make_stub "$STUB" docker
+  cd "$BATS_TEST_TMPDIR"
+
+  run env "PATH=$STUB:$PATH" "$ROOT/bin/tfplan-view" x=!
+  assert_success
+
+  run cat "$STUB/docker.args"
+  refute_output --partial "--tty"
+  refute_output --partial "--interactive"
+}

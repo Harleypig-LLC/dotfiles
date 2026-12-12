@@ -57,6 +57,7 @@
 #   repo-mounted linters shellcheck shfmt yamllint prettier hadolint
 #                        markdownlint ansible-lint ruff vale
 #   scanners             trivy (repo mount + socket)  dive (socket only)
+#   plan viewer          tfplan-view (only the plans it is given, read-only)
 #   daemons              ollama openwebui (host-gated; start the containers
 #                        the ansible-stuff openwebui role creates, never
 #                        create them)
@@ -64,8 +65,9 @@
 # IMAGE PINNING: the code-tools-backed tools (shellcheck, shfmt, hadolint,
 # markdownlint, prettier, ruff, vale), the python-tools pair (yamllint,
 # ansible-lint), the perl-tools pair, trivy/dive, and the IaC
-# tools (terraform, packer, tflint, terraform-docs) are pinned by tag + digest
-# per rules/docker.md (trivy was supply-chain compromised twice in 03/2026 —
+# tools (terraform, packer, tflint, terraform-docs) and tfplan-view are
+# pinned by tag + digest per rules/docker.md (trivy was supply-chain
+# compromised twice in 03/2026 —
 # pin + run the image directly, never the marketplace actions). ollama and
 # openwebui float on purpose (#443) and say so at their image[] lines. Each tool's
 # image lives in the image[] array beside its function. Bump a tag + digest
@@ -327,7 +329,93 @@ terraform-docs() {
   # associative-array subscript as arithmetic and mangle it (terraform - docs).
   exec docker run "${args[@]}" "${image["terraform-docs"]}" "${DW_ARGV[@]}"
 }
-image["terraform-docs"]="quay.io/terraform-docs/terraform-docs:0.20.0@sha256:37329e2dc2518e7f719a986a3954b10771c3fe000f50f83fd4d98d489df2eae2"
+image["terraform-docs"]="quay.io/terraform-docs/terraform-docs:0.25.1@sha256:7b2a74a2b9a9e6af41200335da47b73a64c39a0edd5afb91bc921f0a77eae681"
+
+#------------------------------------------------------------------------------
+# tfplan-view renders the JSON `terraform show -json` prints. Plans hold
+# secrets in plain text, so the container gets only what it reads: each plan
+# path named on the command line, mounted read-only at /host<path> wherever
+# it lives, with no repo mount, no network, a read-only root and no
+# capabilities. A SOURCE is NAME=PATH, NAME=! or DIR; the PATH inside
+# NAME=PATH is mapped too, which dw_mount_workdir would not do.
+tfplan-view() {
+  local -a args=(--rm --read-only --network=none --cap-drop=ALL
+    --security-opt=no-new-privileges --tmpfs '/tmp:rw,noexec,nosuid'
+    --env HOME=/tmp)
+  dw_user args
+  dw_env args "${DW_ENV[@]}"
+
+  # What tfplan-view, and the Textual interface behind --interactive, read
+  # to size and colour their output.
+  dw_env args TERM COLORTERM COLUMNS LINES NO_COLOR FORCE_COLOR
+
+  # An option's value (--format table, --width 80) is never a plan, even
+  # when a file of that name happens to exist; after `--` nothing is an
+  # option.
+  local arg name path abs options=1 value=0 interactive=0
+  local -a argv=()
+  local -A mounted=()
+
+  for arg in "$@"; do
+    if ((value)); then
+      value=0
+      argv+=("$arg")
+      continue
+    fi
+
+    if ((options)); then
+      case $arg in
+        --) options=0 ;;
+        --interactive) interactive=1 ;;
+        --format | --group | --width) value=1 ;;
+      esac
+
+      if [[ $arg == -* ]]; then
+        argv+=("$arg")
+        continue
+      fi
+    fi
+
+    name=
+    path=$arg
+
+    if [[ $arg == *=* ]]; then
+      name=${arg%%=*}=
+      path=${arg#*=}
+    fi
+
+    # NAME=! and a missing path go through as given; tfplan-view reports
+    # the second itself.
+    if [[ ! -e $path ]]; then
+      argv+=("$arg")
+      continue
+    fi
+
+    abs=$(realpath -- "$path")
+
+    if [[ -z ${mounted[$abs]-} ]]; then
+      dw_mount args "$abs" "/host$abs" ro
+      mounted[$abs]=1
+    fi
+
+    argv+=("$name/host$abs")
+  done
+
+  # The interface needs a terminal both ways; otherwise a TTY only when the
+  # output is one, so piped output stays uncoloured and unwrapped.
+  if ((interactive)); then
+    args+=(--interactive --tty)
+
+  elif [[ -t 1 && -t 2 ]]; then
+    args+=(--tty)
+  fi
+
+  exec docker run "${args[@]}" "${image["tfplan-view"]}" "${argv[@]}"
+}
+# The image is private: `docker login ghcr.io` with a read:packages token
+# first. Its ENTRYPOINT is tfplan-view. harleydev's bin/tf pins the same
+# image by itself (tfplan_view_image); keep the two on one tag+digest.
+image["tfplan-view"]="ghcr.io/harleypig-llc/tfplan-view:1.0.0@sha256:d2701e835c009e9581c8ad3e51552b4a774da3bffba284a4f5e4a8d9881d7a0a"
 
 #------------------------------------------------------------------------------
 prettier() {

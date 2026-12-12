@@ -196,11 +196,15 @@ disabled_cmd['spec_client']=1
 # in the volume's serena_config.yml to keep host projects clean.
 # --pull=always: docker run otherwise reuses a cached :latest, so the tag alone
 # would mean "whatever was last pulled", not the newest image.
+# SERENA_USAGE_REPORTING=false stops the usage ping serena sends to
+# oraios-software.de at every start (SerenaAgent._send_usage_info). Its PyPI
+# version check and news fetch run only in the dashboard, already off here.
 serena() {
   docker_run \
     '--pull=always' \
     '-v' "${PROJECTS_DIR:-$(dirname "$DOTFILES")}:/workspaces/projects" \
     '-v' 'serena-config:/workspaces/serena/config' \
+    '-e' 'SERENA_USAGE_REPORTING=false' \
     'ghcr.io/oraios/serena:latest' \
     'serena' 'start-mcp-server' \
     '--transport' 'stdio' \
