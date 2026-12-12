@@ -108,7 +108,7 @@ COPY --from=hadolint /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certif
 RUN npm install -g "npm@${NPM_VERSION}" \
   && npm install -g "prettier@${PRETTIER_VERSION}" "markdownlint-cli@${MARKDOWNLINT_VERSION}" \
   && npm cache clean --force \
-  && useradd --create-home --shell /bin/bash tool
+  && useradd --uid 1001 --create-home --shell /bin/bash tool
 
 # The batched-CI runner (ADR-0006). Non-entrypoint, on PATH; world-executable
 # so it works under the wrapper's --user (arbitrary host uid).
@@ -117,5 +117,9 @@ COPY --chmod=755 run-tools /usr/local/bin/run-tools
 # VALE_STYLES_PATH is Vale's default StylesPath when a .vale.ini sets none,
 # so a repo config can name the baked styles without knowing where they live.
 ENV VALE_STYLES_PATH=/opt/vale/styles
-USER tool
+# USER by uid (hadolint DL3066, #750): a runtime that checks for non-root
+# before reading /etc/passwd sees a number, not a name. 1001 is the uid
+# useradd above pins for tool; node:22-slim already holds 1000 for its own
+# node user.
+USER 1001
 WORKDIR /mnt

@@ -51,8 +51,11 @@ COPY --from=build /opt/venv /opt/venv
 # gets a writable cache; this user is only the default when none is given.
 RUN python3 -m pip install --no-cache-dir --root-user-action=ignore \
     "pip==${PIP_VERSION}" \
-  && useradd --create-home --shell /bin/bash tool
+  && useradd --uid 1000 --create-home --shell /bin/bash tool
 
 ENV PATH="/opt/venv/bin:${PATH}"
-USER tool
+# USER by uid (hadolint DL3066, #750): a runtime that checks for non-root
+# before reading /etc/passwd sees a number, not a name. 1000 is the uid
+# useradd above pins for tool.
+USER 1000
 WORKDIR /mnt

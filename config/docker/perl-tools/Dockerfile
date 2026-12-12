@@ -46,6 +46,9 @@ COPY --from=build /usr/local/bin /usr/local/bin
 # (docker.md); the repo is mounted at /mnt by the wrapper.
 RUN apt-get purge -y --auto-remove make libssl-dev zlib1g-dev \
   && rm -rf /var/lib/apt/lists/* \
-  && useradd --create-home --shell /bin/bash tool
-USER tool
+  && useradd --uid 1000 --create-home --shell /bin/bash tool
+# USER by uid (hadolint DL3066, #750): a runtime that checks for non-root
+# before reading /etc/passwd sees a number, not a name. 1000 is the uid
+# useradd above pins for tool.
+USER 1000
 WORKDIR /mnt
