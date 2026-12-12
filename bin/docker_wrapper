@@ -327,7 +327,7 @@ terraform-docs() {
   # associative-array subscript as arithmetic and mangle it (terraform - docs).
   exec docker run "${args[@]}" "${image["terraform-docs"]}" "${DW_ARGV[@]}"
 }
-image["terraform-docs"]="quay.io/terraform-docs/terraform-docs:0.20.0@sha256:37329e2dc2518e7f719a986a3954b10771c3fe000f50f83fd4d98d489df2eae2"
+image["terraform-docs"]="quay.io/terraform-docs/terraform-docs:0.25.1@sha256:7b2a74a2b9a9e6af41200335da47b73a64c39a0edd5afb91bc921f0a77eae681"
 
 #------------------------------------------------------------------------------
 prettier() {
