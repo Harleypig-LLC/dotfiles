@@ -1,4 +1,4 @@
-[![tests](https://github.com/harleypig/dotfiles/actions/workflows/tests.yml/badge.svg)](https://github.com/harleypig/dotfiles/actions/workflows/tests.yml)
+[![tests](https://github.com/Harleypig-LLC/dotfiles/actions/workflows/tests.yml/badge.svg)](https://github.com/Harleypig-LLC/dotfiles/actions/workflows/tests.yml)
 [![License: WTFPL](https://img.shields.io/badge/license-WTFPL-brightgreen.svg)](LICENSE)
 
 # Dotfiles Repository

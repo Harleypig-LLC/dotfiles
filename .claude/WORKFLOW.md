@@ -394,7 +394,7 @@ file — the tracker sentinel (the dotagents repo's `rules/todo.md`), read from
 the working tree.
 
 This repo tracks its work as **GitHub issues** in
-[harleypig/dotfiles](https://github.com/harleypig/dotfiles/issues): `bin/`,
+[Harleypig-LLC/dotfiles](https://github.com/Harleypig-LLC/dotfiles/issues): `bin/`,
 `lib/`, `config/`, shell-startup, tests, CI, packaging, the OS/$HOME setup.
 There is no planning file, and none should be created.
 
