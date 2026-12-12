@@ -82,8 +82,8 @@ jobs:
         with:
           persist-credentials: false
 
-      # Only a push needs the login: the packages are public, so the plan
-      # reads the highest tag's label anonymously.
+      # Only a push needs the login: the packages are public, so a build-only
+      # run reads the highest tag's label anonymously.
       - name: Log in to ghcr
         if: inputs.push
         env:
@@ -93,8 +93,12 @@ jobs:
           echo "$TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
 
       # The planner fails rather than read a registry error as "no tags",
-      # which would name a tag that may already exist. Its credential goes to
-      # the registry on curl's stdin, never on a command line.
+      # which would name a tag that may already exist. A build-only run reads
+      # the public packages anonymously, so a fork PR's token cannot leave the
+      # tag unknown (#750). A push still sends its credential: ghcr refuses an
+      # anonymous read of a package that does not exist yet, and the first
+      # publish of a new image must see that as an empty series, not a
+      # denial. The credential goes on curl's stdin, never a command line.
       - name: Plan ${{ matrix.tool }}
         id: plan
         env:
@@ -102,8 +106,8 @@ jobs:
           SERIES: ${{ matrix.series }}
           CONTEXT: ${{ matrix.context }}
           MODULES: ${{ matrix.modules }}
-          REGISTRY_USER: ${{ github.actor }}
-          REGISTRY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+          REGISTRY_USER: ${{ inputs.push && github.actor || '' }}
+          REGISTRY_PASSWORD: ${{ inputs.push && secrets.GITHUB_TOKEN || '' }}
         run: |
           plan=$(.github/scripts/tool-image-plan plan \
             "$IMAGE" "$SERIES" "$CONTEXT" "$MODULES")
