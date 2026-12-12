@@ -13,7 +13,7 @@
 # community.docker, ansible.posix, ...) its rules reference. Repo-specific and
 # git-sourced collections are NOT baked in — a consuming repo's CI installs its
 # own requirements.yml and stays the authoritative lint gate; this image is the
-# local-dev convenience CLI. ansible 14 needs Python >= 3.12, hence the base.
+# local-dev convenience CLI. ansible 15 needs Python >= 3.13, hence the base.
 #
 # Multi-stage: the venv is built in a throwaway stage and only the venv is
 # copied into a fresh copy of the same base, so pip's build-time state never
@@ -28,8 +28,8 @@
 FROM python:3.13-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7 AS build
 
 ARG YAMLLINT_VERSION=1.38.0
-ARG ANSIBLE_LINT_VERSION=26.6.0
-ARG ANSIBLE_VERSION=14.2.0
+ARG ANSIBLE_LINT_VERSION=26.11.1
+ARG ANSIBLE_VERSION=15.1.0
 # pip vendors msgpack and urllib3; the base image's pip carries fixable CVEs
 # in both (#746), so the venv's pip and the base's are pinned to a release.
 ARG PIP_VERSION=26.3
@@ -51,8 +51,11 @@ COPY --from=build /opt/venv /opt/venv
 # gets a writable cache; this user is only the default when none is given.
 RUN python3 -m pip install --no-cache-dir --root-user-action=ignore \
     "pip==${PIP_VERSION}" \
-  && useradd --create-home --shell /bin/bash tool
+  && useradd --uid 1000 --create-home --shell /bin/bash tool
 
 ENV PATH="/opt/venv/bin:${PATH}"
-USER tool
+# USER by uid (hadolint DL3066, #750): a runtime that checks for non-root
+# before reading /etc/passwd sees a number, not a name. 1000 is the uid
+# useradd above pins for tool.
+USER 1000
 WORKDIR /mnt

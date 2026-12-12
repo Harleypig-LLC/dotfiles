@@ -26,6 +26,11 @@
 # when consumers are re-pointed (ADR-0005 Phase 2 / ADR-0006).
 
 FROM koalaman/shellcheck:v0.11.0@sha256:61862eba1fcf09a484ebcc6feea46f1782532571a34ed51fedf90dd25f925a8d AS shellcheck
+# shfmt is held at v3.13.1 (#750 - shfmt hold). v3.14.1 and later rewrite
+# `((!x))` as `((! x))`, so a newer shfmt fails the check on bin/ansible_wrapper,
+# bin/migrate-repo and bin/mymcp until a lint-fix pass reformats them. To move
+# it: run the new shfmt's fix over the tree in the same PR, then bump this tag
+# and SHFMT_VER in .github/workflows/tests.yml together.
 FROM mvdan/shfmt:v3.13.1@sha256:f22f3936140be1ba02d493b5d2b91d0e8b4af93fd903e7f46c477822bca4a3be AS shfmt
 FROM hadolint/hadolint:v2.15.1-alpine@sha256:a1d49ae1a4e83c1dbad26b8c1ad7588c8bd1e04f4866b34ad3cac50335198552 AS hadolint
 FROM ghcr.io/astral-sh/ruff:0.16.0@sha256:66bbffafa6a7c4c8aa59801497d15f9acfcc35078b266976d2c73524ebad71fb AS ruff
@@ -103,7 +108,7 @@ COPY --from=hadolint /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certif
 RUN npm install -g "npm@${NPM_VERSION}" \
   && npm install -g "prettier@${PRETTIER_VERSION}" "markdownlint-cli@${MARKDOWNLINT_VERSION}" \
   && npm cache clean --force \
-  && useradd --create-home --shell /bin/bash tool
+  && useradd --uid 1001 --create-home --shell /bin/bash tool
 
 # The batched-CI runner (ADR-0006). Non-entrypoint, on PATH; world-executable
 # so it works under the wrapper's --user (arbitrary host uid).
@@ -112,5 +117,9 @@ COPY --chmod=755 run-tools /usr/local/bin/run-tools
 # VALE_STYLES_PATH is Vale's default StylesPath when a .vale.ini sets none,
 # so a repo config can name the baked styles without knowing where they live.
 ENV VALE_STYLES_PATH=/opt/vale/styles
-USER tool
+# USER by uid (hadolint DL3066, #750): a runtime that checks for non-root
+# before reading /etc/passwd sees a number, not a name. 1001 is the uid
+# useradd above pins for tool; node:22-slim already holds 1000 for its own
+# node user.
+USER 1001
 WORKDIR /mnt

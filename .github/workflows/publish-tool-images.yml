@@ -58,6 +58,12 @@ on:
 jobs:
   publish:
     runs-on: ubuntu-latest
+    # The namespace every consumer pins. It is named here, not taken from
+    # github.repository_owner: since the repository moved to the
+    # Harleypig-LLC org that is a different namespace, and its capitals are
+    # not a valid image name (#750).
+    env:
+      REGISTRY_NS: ghcr.io/harleypig
     strategy:
       # One entry failing (e.g. a registry error) must not cancel another
       # entry's legitimate push.
@@ -82,8 +88,8 @@ jobs:
         with:
           persist-credentials: false
 
-      # Only a push needs the login: the packages are public, so the plan
-      # reads the highest tag's label anonymously.
+      # Only a push needs the login: the packages are public, so a build-only
+      # run reads the highest tag's label anonymously.
       - name: Log in to ghcr
         if: inputs.push
         env:
@@ -93,17 +99,21 @@ jobs:
           echo "$TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
 
       # The planner fails rather than read a registry error as "no tags",
-      # which would name a tag that may already exist. Its credential goes to
-      # the registry on curl's stdin, never on a command line.
+      # which would name a tag that may already exist. A build-only run reads
+      # the public packages anonymously, so a fork PR's token cannot leave the
+      # tag unknown (#750). A push still sends its credential: ghcr refuses an
+      # anonymous read of a package that does not exist yet, and the first
+      # publish of a new image must see that as an empty series, not a
+      # denial. The credential goes on curl's stdin, never a command line.
       - name: Plan ${{ matrix.tool }}
         id: plan
         env:
-          IMAGE: ghcr.io/${{ github.repository_owner }}/${{ matrix.tool }}
+          IMAGE: ${{ env.REGISTRY_NS }}/${{ matrix.tool }}
           SERIES: ${{ matrix.series }}
           CONTEXT: ${{ matrix.context }}
           MODULES: ${{ matrix.modules }}
-          REGISTRY_USER: ${{ github.actor }}
-          REGISTRY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+          REGISTRY_USER: ${{ inputs.push && github.actor || '' }}
+          REGISTRY_PASSWORD: ${{ inputs.push && secrets.GITHUB_TOKEN || '' }}
         run: |
           plan=$(.github/scripts/tool-image-plan plan \
             "$IMAGE" "$SERIES" "$CONTEXT" "$MODULES")
@@ -129,7 +139,7 @@ jobs:
       - name: Build ${{ matrix.tool }}
         if: steps.plan.outputs.build == 'true'
         env:
-          REF: ghcr.io/${{ github.repository_owner }}/${{ matrix.tool }}:${{ steps.plan.outputs.tag || 'unplanned' }}
+          REF: ${{ env.REGISTRY_NS }}/${{ matrix.tool }}:${{ steps.plan.outputs.tag || 'unplanned' }}
           CONTEXT: ${{ matrix.context }}
           MODULES: ${{ matrix.modules }}
           INPUTS_HASH: ${{ steps.plan.outputs.hash }}
@@ -148,7 +158,7 @@ jobs:
         if: inputs.push && steps.plan.outputs.build == 'true'
         env:
           TAG: ${{ steps.plan.outputs.tag }}
-          REF: ghcr.io/${{ github.repository_owner }}/${{ matrix.tool }}:${{ steps.plan.outputs.tag }}
+          REF: ${{ env.REGISTRY_NS }}/${{ matrix.tool }}:${{ steps.plan.outputs.tag }}
         run: |
           if [[ -z $TAG ]]; then
             echo "::error::no tag planned: the registry was unreadable" >&2
