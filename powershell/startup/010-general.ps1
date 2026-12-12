@@ -133,9 +133,38 @@ if (Get-Command Set-PSReadLineOption -ErrorAction SilentlyContinue) {
 }
 
 #: #-----------------------------------------------------------------------------
-# XXX: ...
-#: # See inputrc for macros
-#: #run-help() { help "$READLINE_LINE" 2>/dev/null || man "$READLINE_LINE"; }
+# Key bindings, mirroring the macros in config/readline/inputrc. Ctrl+l
+# (clear-screen) and run-help need nothing here: PSReadLine already binds
+# Ctrl+l to ClearScreen and F1 to ShowCommandHelp in every edit mode.
+if (Get-Command Set-PSReadLineKeyHandler -ErrorAction SilentlyContinue) {
+  Set-PSReadLineKeyHandler -Chord UpArrow -Function HistorySearchBackward
+  Set-PSReadLineKeyHandler -Chord DownArrow -Function HistorySearchForward
+
+  # Ctrl+x l: bash's "|& less" appended and run. The Windows edit mode binds
+  # Ctrl+x alone to Cut, which a chord on it would take over, so it is left
+  # unbound there.
+  if ((Get-PSReadLineOption).EditMode -ne 'Windows') {
+    $pipeToPager = @{
+      Chord = 'Ctrl+x,l'
+      BriefDescription = 'PipeToPager'
+      Description = 'Run the line, errors too, through less or Out-Host -Paging'
+      ScriptBlock = {
+        $pager = 'Out-Host -Paging'
+
+        if (Get-ExternalCommand -Name less) {
+          $pager = 'less'
+        }
+
+        [Microsoft.PowerShell.PSConsoleReadLine]::EndOfLine()
+        [Microsoft.PowerShell.PSConsoleReadLine]::Insert(" 2>&1 | $pager")
+        [Microsoft.PowerShell.PSConsoleReadLine]::AcceptLine()
+      }
+    }
+
+    Set-PSReadLineKeyHandler @pipeToPager
+    Remove-Variable pipeToPager
+  }
+}
 
 #: #-----------------------------------------------------------------------------
 # XXX: How do we do or mimic bash-completions?

@@ -169,6 +169,66 @@ PS_REPORT='
   refute_output --partial 'is not recognized'
 }
 
+# Writes label=function for each key bound to one of the inputrc ports, and
+# for Ctrl+x on its own, which the Windows edit mode binds to Cut.
+PS_KEYS='
+  Get-PSReadLineKeyHandler -Bound |
+    Where-Object Key -in "UpArrow", "DownArrow", "Ctrl+x,l", "Ctrl+x" |
+    ForEach-Object { Write-Output "key:$($_.Key)=$($_.Function)" }
+'
+
+@test "interactive pwsh binds the inputrc macros to PSReadLine keys" {
+  ps_startup_interactive "$PS_KEYS"
+  assert_success
+  assert_line --partial 'key:UpArrow=HistorySearchBackward'
+  assert_line --partial 'key:DownArrow=HistorySearchForward'
+  assert_line --partial 'key:Ctrl+x,l=PipeToPager'
+  refute_output --partial 'Exception'
+}
+
+@test "interactive pwsh leaves Ctrl+x as Cut in the Windows edit mode" {
+  # The current-user all-hosts profile runs before the one ps_run writes, so
+  # the edit mode is already Windows when the startup binds its keys.
+  ps_startup_interactive "$PS_KEYS" 'mkdir -p ~/.config/powershell
+    echo "Set-PSReadLineOption -EditMode Windows" \
+      > ~/.config/powershell/profile.ps1'
+  assert_success
+  assert_line --partial 'key:Ctrl+x=Cut'
+  assert_line --partial 'key:UpArrow=HistorySearchBackward'
+  refute_output --partial 'PipeToPager'
+}
+
+@test "interactive pwsh Ctrl+x l pipes the line and its errors to less" {
+  # As ps_render, but a command line is typed and Ctrl+x l pressed once the
+  # host has its cursor position; the less stub echoes what it was piped.
+  ps_run '' '-NoExit -Command . /tmp/cmd.ps1' 'Write-Output ready' \
+    "STUBS=less $STUB_PREP
+    pwsh() {
+      (sleep 1; printf '\\033[1;1R'; sleep 2
+        printf 'Write-Output piped\\030l'; sleep 2
+        while sleep 1; do printf '\\033[1;1R'; sleep 1; printf 'exit\\r'; done) |
+        timeout 60 script -qec \"pwsh \$*\" /dev/null
+    }"
+  assert_success
+  assert_output --partial '2>&1'
+  assert_line --partial 'stdin:piped'
+  refute_output --partial 'Exception'
+}
+
+@test "interactive pwsh loads the startup without PSReadLine" {
+  # PSReadLine is moved out of pwsh's own module directory, so neither the
+  # host nor the startup can load it.
+  ps_startup_interactive '
+    Write-Output "psrl=$([bool](Get-Module PSReadLine))"
+    Write-Output "hasAlias=$([bool](Get-Alias c -ErrorAction SilentlyContinue))"
+  ' 'mv "$(pwsh -NoProfile -Command "Write-Output \$PSHOME")/Modules/PSReadLine" /tmp/'
+  assert_success
+  assert_line --partial 'psrl=False'
+  assert_line --partial 'hasAlias=True'
+  refute_output --partial 'is not recognized'
+  refute_output --partial 'Exception'
+}
+
 @test "pwsh startup classifies each way of starting pwsh" {
   # One container, every invocation on a tty unless it pipes stdin, so only
   # the command line (or the pipe) decides. Each line is label=verdict.
