@@ -26,6 +26,11 @@
 # when consumers are re-pointed (ADR-0005 Phase 2 / ADR-0006).
 
 FROM koalaman/shellcheck:v0.11.0@sha256:61862eba1fcf09a484ebcc6feea46f1782532571a34ed51fedf90dd25f925a8d AS shellcheck
+# shfmt is held at v3.13.1 (#750 - shfmt hold). v3.14.1 and later rewrite
+# `((!x))` as `((! x))`, so a newer shfmt fails the check on bin/ansible_wrapper,
+# bin/migrate-repo and bin/mymcp until a lint-fix pass reformats them. To move
+# it: run the new shfmt's fix over the tree in the same PR, then bump this tag
+# and SHFMT_VER in .github/workflows/tests.yml together.
 FROM mvdan/shfmt:v3.13.1@sha256:f22f3936140be1ba02d493b5d2b91d0e8b4af93fd903e7f46c477822bca4a3be AS shfmt
 FROM hadolint/hadolint:v2.15.1-alpine@sha256:a1d49ae1a4e83c1dbad26b8c1ad7588c8bd1e04f4866b34ad3cac50335198552 AS hadolint
 FROM ghcr.io/astral-sh/ruff:0.16.0@sha256:66bbffafa6a7c4c8aa59801497d15f9acfcc35078b266976d2c73524ebad71fb AS ruff
