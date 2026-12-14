@@ -71,19 +71,22 @@ jobs:
       # entry's legitimate push.
       fail-fast: false
       matrix:
+        # Each series starts one minor above where ghcr.io/harleypig left it
+        # (code-tools 0.6.3, perl-tools and python-tools 1.0.3), the first
+        # series in the org namespace, so no tag number repeats across it.
         include:
           - tool: perl-tools
             context: config/docker/perl-tools
             modules: 'Perl::Tidy@20250912 Perl::Critic@1.156'
-            series: '1.0'
+            series: '1.1'
           - tool: code-tools
             context: config/docker/code-tools
             modules: ''
-            series: '0.6'
+            series: '0.7'
           - tool: python-tools
             context: config/docker/python-tools
             modules: ''
-            series: '1.0'
+            series: '1.1'
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

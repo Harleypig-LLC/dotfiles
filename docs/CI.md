@@ -100,9 +100,9 @@ Runs on:
 
 - What it does: publish
 - Matrix:
-  - include: `tool=perl-tools, context=config/docker/perl-tools, modules=Perl::Tidy@20250912 Perl::Critic@1.156, series=1.0`
-  - include: `tool=code-tools, context=config/docker/code-tools, modules=, series=0.6`
-  - include: `tool=python-tools, context=config/docker/python-tools, modules=, series=1.0`
+  - include: `tool=perl-tools, context=config/docker/perl-tools, modules=Perl::Tidy@20250912 Perl::Critic@1.156, series=1.1`
+  - include: `tool=code-tools, context=config/docker/code-tools, modules=, series=0.7`
+  - include: `tool=python-tools, context=config/docker/python-tools, modules=, series=1.1`
 
 ### scorecard (`scorecard.yml`)
 
@@ -212,4 +212,4 @@ Runs on:
 - What it does: check
 - Runs only when: `github.event_name != 'pull_request'`
 
-<!-- END GENERATED CI DESCRIPTION sha256:dcae81b38f75211a -->
+<!-- END GENERATED CI DESCRIPTION sha256:cff136d8e73975ea -->
