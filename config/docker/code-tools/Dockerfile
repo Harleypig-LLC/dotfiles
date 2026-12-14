@@ -18,7 +18,7 @@
 # pass — it runs several tool invocations in one container; the tool-by-name
 # path above is unaffected.
 #
-# Built + pushed to ghcr.io/harleypig/code-tools by
+# Built + pushed to ghcr.io/harleypig-llc/code-tools by
 # .github/workflows/publish-tool-images.yml (public package). The image is
 # versioned independently of the tools it holds (a changed pin publishes the
 # next patch tag on its own); the tool versions are the ARGs + FROM tags here,

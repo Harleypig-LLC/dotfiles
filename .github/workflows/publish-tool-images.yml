@@ -58,12 +58,14 @@ on:
 jobs:
   publish:
     runs-on: ubuntu-latest
-    # The namespace every consumer pins. It is named here, not taken from
-    # github.repository_owner: since the repository moved to the
-    # Harleypig-LLC org that is a different namespace, and its capitals are
-    # not a valid image name (#750).
+    # The namespace the images publish to: the Harleypig-LLC org, which owns
+    # this repository, so its GITHUB_TOKEN may create and push the packages.
+    # The personal ghcr.io/harleypig namespace refuses that token since the
+    # move ("The requested installation does not exist", #750). It is spelled
+    # here in lowercase, not taken from github.repository_owner, because an
+    # image name may not carry capitals.
     env:
-      REGISTRY_NS: ghcr.io/harleypig
+      REGISTRY_NS: ghcr.io/harleypig-llc
     strategy:
       # One entry failing (e.g. a registry error) must not cancel another
       # entry's legitimate push.
