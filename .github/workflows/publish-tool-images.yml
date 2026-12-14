@@ -58,30 +58,35 @@ on:
 jobs:
   publish:
     runs-on: ubuntu-latest
-    # The namespace every consumer pins. It is named here, not taken from
-    # github.repository_owner: since the repository moved to the
-    # Harleypig-LLC org that is a different namespace, and its capitals are
-    # not a valid image name (#750).
+    # The namespace the images publish to: the Harleypig-LLC org, which owns
+    # this repository, so its GITHUB_TOKEN may create and push the packages.
+    # The personal ghcr.io/harleypig namespace refuses that token since the
+    # move ("The requested installation does not exist", #750). It is spelled
+    # here in lowercase, not taken from github.repository_owner, because an
+    # image name may not carry capitals.
     env:
-      REGISTRY_NS: ghcr.io/harleypig
+      REGISTRY_NS: ghcr.io/harleypig-llc
     strategy:
       # One entry failing (e.g. a registry error) must not cancel another
       # entry's legitimate push.
       fail-fast: false
       matrix:
+        # Each series starts one minor above where ghcr.io/harleypig left it
+        # (code-tools 0.6.3, perl-tools and python-tools 1.0.3), the first
+        # series in the org namespace, so no tag number repeats across it.
         include:
           - tool: perl-tools
             context: config/docker/perl-tools
             modules: 'Perl::Tidy@20250912 Perl::Critic@1.156'
-            series: '1.0'
+            series: '1.1'
           - tool: code-tools
             context: config/docker/code-tools
             modules: ''
-            series: '0.6'
+            series: '0.7'
           - tool: python-tools
             context: config/docker/python-tools
             modules: ''
-            series: '1.0'
+            series: '1.1'
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
