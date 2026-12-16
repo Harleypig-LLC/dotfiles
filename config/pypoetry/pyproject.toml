@@ -6,7 +6,7 @@ authors = []
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "poetry==2.5.1",
-    "idna>=3.15",
+    "idna>=3.22",
     "dulwich>=1.2.22",
 ]
 
