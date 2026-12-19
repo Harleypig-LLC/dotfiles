@@ -415,7 +415,7 @@ tfplan-view() {
 # The image is private: `docker login ghcr.io` with a read:packages token
 # first. Its ENTRYPOINT is tfplan-view. harleydev's bin/tf pins the same
 # image by itself (tfplan_view_image); keep the two on one tag+digest.
-image["tfplan-view"]="ghcr.io/harleypig-llc/tfplan-view:1.1.0@sha256:6f6320767f00b4daa680ef736100d9eb8daf5e1e066ea0bb08deeff022abf9e9"
+image["tfplan-view"]="ghcr.io/harleypig-llc/tfplan-view:1.2.0@sha256:26a2cf1a17beff48df6a73d54859aed889f0ad3bf87e3737e1493987014e7bba"
 
 #------------------------------------------------------------------------------
 prettier() {
