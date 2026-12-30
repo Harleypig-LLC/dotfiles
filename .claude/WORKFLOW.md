@@ -1,6 +1,6 @@
 # Repository Workflow
 
-**Version:** v1.23.2
+**Version:** v1.24.0
 
 ## Purpose
 
@@ -156,16 +156,20 @@ checksum, and the **`shell-startup-guard`** skill
 **Branch strategy:**
 
 * **`master`** - Main branch, stable code
-* Feature branches: `feature/<name>`
-* Bugfix branches: `bugfix/<name>`
-* Documentation: `docs/<name>`
+* **Working branches** - Named by the global default, with nothing local
+  added: see the dotagents repo's `summoned/git.md` *Branch Naming*. The
+  **git-worktree-workflow** skill generates the name
 
 **Pull requests:**
 
 * Must pass all CI checks
 * Pre-commit hooks must pass
 * Tests must pass
-* At least one review for significant changes
+* No approval is required: the ruleset asks for none, and `auto-merge`
+  (below) merges on green
+* A change that can refuse work (a hook, a gate, a merge or autonomy policy)
+  carries a review of itself in the PR body's `## Review` section. See the
+  dotagents repo's `rules/propose-before-create.md` *The review side*
 
 **Enforced branch protection (`master`):**
 
