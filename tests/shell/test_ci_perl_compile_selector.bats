@@ -70,3 +70,100 @@ check_path() {
   check_path skip docs/lib/version-managers/perl
   check_path skip README.md
 }
+
+#----------------------------------------------------------------------------
+# Print the run: script of the job's change-detection step, dedented.
+detect_script() {
+  awk '
+    /^  perl-compile:/                           { in_job = 1; next }
+    in_job && /^      - name: Detect perl-tool/  { in_step = 1; next }
+    in_step && /^        run: \|$/               { in_run = 1; next }
+    in_run && /^ {0,9}[^ ]/                      { exit }
+    in_run                                       { sub(/^ {10}/, ""); print }
+  ' "$ROOT/.github/workflows/tests.yml"
+}
+
+#----------------------------------------------------------------------------
+# Make a repo whose HEAD adds the named files on top of a base commit, and
+# set BASE to that base.
+make_change() {
+  local f
+
+  # A hook's GIT_DIR would point these commands at the real repository.
+  # shellcheck disable=SC2046  # one variable name per word
+  unset $(git rev-parse --local-env-vars)
+
+  REPO="$BATS_TEST_TMPDIR/repo"
+  git init -q "$REPO"
+  git -C "$REPO" config user.name test
+  git -C "$REPO" config user.email test@example.com
+  git -C "$REPO" config commit.gpgsign false
+  git -C "$REPO" config core.hooksPath /dev/null
+  git -C "$REPO" commit -q --allow-empty -m base
+  BASE=$(git -C "$REPO" rev-parse HEAD)
+
+  for f in "$@"; do
+    mkdir -p "$REPO/$(dirname "$f")"
+    echo x > "$REPO/$f"
+  done
+
+  git -C "$REPO" add -A
+  git -C "$REPO" commit -q --allow-empty -m change
+}
+
+#----------------------------------------------------------------------------
+# Run the step as Actions does (bash -e) against BASE_SHA=$1, then require
+# the outcome $2: build or skip.
+check_detect() {
+  local base=$1 want=$2 out="$BATS_TEST_TMPDIR/output"
+
+  detect_script > "$BATS_TEST_TMPDIR/detect"
+  : > "$out"
+
+  cd "$REPO" || return
+  BASE_SHA=$base GITHUB_OUTPUT=$out run bash -e "$BATS_TEST_TMPDIR/detect"
+  assert_success
+
+  if [[ $want == build ]]; then
+    assert_equal "$(< "$out")" "run=1"
+
+  else
+    assert_equal "$(< "$out")" ""
+    assert_output --partial "skipping the Perl build"
+  fi
+}
+
+@test "detection skips the build when nothing in the perl toolchain changed" {
+  make_change README.md bin/foo
+  check_detect "$BASE" skip
+}
+
+@test "detection builds when the perl toolchain changed" {
+  make_change README.md config/vmgr/perl
+  check_detect "$BASE" build
+}
+
+@test "detection builds when the diff fails (#710)" {
+  make_change README.md
+  check_detect 0000000000000000000000000000000000000001 build
+  assert_output --partial "::warning::could not diff"
+}
+
+@test "detection builds when the change list is empty (#710)" {
+  make_change
+  check_detect "$BASE" build
+}
+
+@test "detection builds over 50 changed files, and not at 50 (#710)" {
+  make_change docs/{1..50}
+  check_detect "$BASE" skip
+
+  rm -rf "$REPO"
+  make_change docs/{1..51}
+  check_detect "$BASE" build
+}
+
+@test "detection builds when there is no pull request base" {
+  make_change README.md
+  check_detect "" build
+}
