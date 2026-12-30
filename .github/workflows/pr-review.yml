@@ -1,0 +1,162 @@
+---
+name: pr-review
+
+# A second-opinion review of a PR's diff by an outside model, posted as one
+# PR comment that a later review updates in place (#724 - automated PR
+# review).
+#
+# Advisory: not a required check, and it must stay that way. It needs two
+# repository secrets, and with either one absent it says so in a notice,
+# skips the review and succeeds:
+#
+#   REVIEW_API_KEY     the review service's API key
+#   REVIEW_TOOL_TOKEN  a fine-grained token with read-only Contents access
+#                      to the private repository holding the review tool,
+#                      and to nothing else
+#
+# The trigger is `pull_request`, never `pull_request_target`. GitHub passes
+# no Actions secrets to a run for a PR from a fork or from Dependabot. No
+# job checks out or runs this repository's code: the diff is read through
+# the API, and the tool comes from its own repository at REVIEW_TOOL_SHA.
+# Someone with write access can still change this file in a PR and so reach
+# both secrets. That holds for any repository secret, so write access is the
+# trust boundary.
+#
+# Two jobs, so the API key and the PR write never meet: `review` reads the
+# diff and holds the key; `post` can write the comment and has no key.
+#
+# One review per PR, not one per push, to bound the bill: marking a
+# draft ready is how to ask for another.
+
+on:
+  pull_request:
+    types: [opened, ready_for_review]
+    paths-ignore:
+      - 'docs/**'
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Bumped by hand, after reading what changed: Dependabot updates `uses:`
+  # references, not this one.
+  REVIEW_TOOL_SHA: a035012be299ef8765513c6f9a9e81b5edb0c4b3
+
+jobs:
+  review:
+    # Only a PR whose branch is in this repository, which takes write access.
+    # author_association is no substitute: it reads CONTRIBUTOR for this
+    # team's own bot account.
+    if: >-
+      github.event.pull_request.draft == false &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      pull-requests: read # list the PR's changed files
+    outputs:
+      written: ${{ steps.review.outputs.written }}
+    steps:
+      # A job-level `if:` cannot read `secrets`, so presence is tested here.
+      # Only the booleans enter this step, never a value.
+      - name: Check for the secrets
+        id: secrets
+        env:
+          HAS_KEY: ${{ secrets.REVIEW_API_KEY != '' }}
+          HAS_TOKEN: ${{ secrets.REVIEW_TOOL_TOKEN != '' }}
+        run: |
+          missing=()
+          [[ $HAS_KEY == true ]] || missing+=(REVIEW_API_KEY)
+          [[ $HAS_TOKEN == true ]] || missing+=(REVIEW_TOOL_TOKEN)
+
+          if ((${#missing[@]})); then
+            msg="PR review skipped: secret not available to this run: ${missing[*]}"
+            echo "::notice::$msg"
+            echo "$msg" >>"$GITHUB_STEP_SUMMARY"
+            echo 'present=false' >>"$GITHUB_OUTPUT"
+
+          else
+            echo 'present=true' >>"$GITHUB_OUTPUT"
+          fi
+
+      - name: Check out the review tool
+        if: steps.secrets.outputs.present == 'true'
+        timeout-minutes: 2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Harleypig-LLC/dotagents
+          ref: ${{ env.REVIEW_TOOL_SHA }}
+          token: ${{ secrets.REVIEW_TOOL_TOKEN }}
+          persist-credentials: false
+          sparse-checkout: tools/xai-review
+          sparse-checkout-cone-mode: false
+
+      # The tool bounds itself at about 10.5 minutes; the limit here is the
+      # backstop. A service outage is a warning, not a failure.
+      - name: Review the diff
+        id: review
+        if: steps.secrets.outputs.present == 'true'
+        timeout-minutes: 12
+        env:
+          XAI_API_KEY: ${{ secrets.REVIEW_API_KEY }}
+          GITHUB_TOKEN: ${{ github.token }}
+          XAI_MODEL: grok-4.7
+          # Higher settings ran past the tool's own time limit.
+          XAI_REASONING_EFFORT: low
+          # Caps the bill on an outsized PR; the comment lists the files left
+          # out.
+          MAX_DIFF_CHARS: '200000'
+        run: |
+          python3 tools/xai-review --write "$RUNNER_TEMP/pr-review.md"
+
+          if [[ -f $RUNNER_TEMP/pr-review.md ]]; then
+            echo 'written=true' >>"$GITHUB_OUTPUT"
+          fi
+
+      # Only the review text. An artifact here is public, and the tool's
+      # source is not, so `post` checks the tool out again.
+      - name: Hand the review to the post job
+        if: steps.review.outputs.written == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pr-review
+          path: ${{ runner.temp }}/pr-review.md
+          if-no-files-found: error
+          retention-days: 1
+
+  post:
+    needs: review
+    if: needs.review.outputs.written == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write # post and update the one review comment
+    steps:
+      - name: Check out the review tool
+        timeout-minutes: 2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Harleypig-LLC/dotagents
+          ref: ${{ env.REVIEW_TOOL_SHA }}
+          token: ${{ secrets.REVIEW_TOOL_TOKEN }}
+          persist-credentials: false
+          sparse-checkout: tools/xai-review
+          sparse-checkout-cone-mode: false
+
+      - name: Fetch the review
+        timeout-minutes: 2
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: pr-review
+          path: ${{ runner.temp }}/pr-review
+
+      # The tool treats the file as untrusted: a model wrote it from a diff.
+      - name: Post the review
+        timeout-minutes: 2
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          python3 tools/xai-review --post "$RUNNER_TEMP/pr-review/pr-review.md"
