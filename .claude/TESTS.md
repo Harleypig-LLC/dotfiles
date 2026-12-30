@@ -1,6 +1,6 @@
 # Testing Strategy
 
-**Version:** v2.11.6
+**Version:** v2.11.7
 
 ## Purpose
 
@@ -284,8 +284,6 @@ reason (`tests/powershell/README.md`).
   run the suite.
 - After adding or removing scripts, regenerate the meta tests
   (`tests/scaffold/build-meta-tests`) and review what it surfaces.
-- Never silence a failing test by ignoring it; fix the code, fix the test, or
-  file an issue for the debt.
 
 ## Questions
 
