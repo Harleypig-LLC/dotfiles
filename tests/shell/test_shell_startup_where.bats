@@ -65,6 +65,31 @@ where_shell() {
   assert_line --index 2 '__no_such_cmd_xyz__ is not found'
 }
 
+@test "where with no arguments prints nothing and succeeds" {
+  where_shell 'where'
+  assert_success
+  assert_output ''
+}
+
+# Regression: `type -t` read a name starting with - as an option, so every
+# such name was "not found". One name per kind of lookup.
+@test "where resolves names that start with a dash" {
+  local bin="$BATS_TEST_TMPDIR/bin" file="$BATS_TEST_TMPDIR/funcs.sh"
+  mkdir -p "$bin"
+  printf '#!/bin/sh\n' > "$bin/-whcmd"
+  chmod +x "$bin/-whcmd"
+  printf -- '-whfunc() {\n  :\n}\n' > "$file"
+  printf 'alias -- -whdash=true\n' > "$FAKE_DF/config/shell-startup/mod"
+
+  where_shell "PATH=\"$bin:\$PATH\"; source '$file'; alias -- -whdash=true
+    where -whcmd -whfunc -whdash -whnone"
+  assert_success
+  assert_line --index 0 "-whcmd:file:$bin/-whcmd"
+  assert_line --index 1 "-whfunc:function:1:$file"
+  assert_line --index 2 "-whdash:alias:1:$FAKE_DF/config/shell-startup/mod"
+  assert_line --index 3 '-whnone is not found'
+}
+
 #-----------------------------------------------------------------------------
 # Functions
 
@@ -106,6 +131,20 @@ where whfunc"
 
   assert_success
   assert_output 'whfunc:function'
+}
+
+# Regression: bash records the path as it was given to `source`, so a
+# relative one was resolved against the directory `where` ran in. The decoy is
+# a file of the same name there, which passed the existence check.
+@test "a function sourced by a relative path has no location" {
+  local rel="$BATS_TEST_TMPDIR/rel"
+  mkdir -p "$rel/sub"
+  printf 'whrel() {\n  :\n}\n' > "$rel/lib.sh"
+  printf '# decoy\n' > "$rel/sub/lib.sh"
+
+  where_shell "cd '$rel'; source ./lib.sh; cd sub; where whrel"
+  assert_success
+  assert_output 'whrel:function'
 }
 
 #-----------------------------------------------------------------------------
@@ -150,6 +189,85 @@ where whfunc"
   assert_output "whlinked:alias:1:$FAKE_DF/shell-startup"
 }
 
+@test "an alias name is matched literally, not as a regex" {
+  printf 'alias whXY=1\nalias wh..=2\n' > "$FAKE_DF/config/shell-startup/mod"
+
+  where_shell "alias wh..=2; where wh.."
+  assert_success
+  assert_output "wh..:alias:2:$FAKE_DF/config/shell-startup/mod"
+}
+
+@test "a commented-out alias definition is not reported" {
+  cat > "$FAKE_DF/config/shell-startup/mod" << 'EOT'
+# alias whcomment=1
+  #alias whcomment=2
+true # alias whcomment=3
+alias whother=1 # whcomment=4
+true;# "quoted" alias whcomment=5
+EOT
+
+  where_shell "alias whcomment=true; where whcomment"
+  assert_success
+  assert_output 'whcomment:alias'
+}
+
+@test "an indented, chained or -- alias definition is located" {
+  cat > "$FAKE_DF/config/shell-startup/mod" << 'EOT'
+  alias whform=1
+true; alias whform=2
+alias -- whform=3
+EOT
+
+  where_shell "alias whform=true; where whform"
+  assert_success
+  assert_output "whform:alias:1:$FAKE_DF/config/shell-startup/mod
+whform:alias:2:$FAKE_DF/config/shell-startup/mod
+whform:alias:3:$FAKE_DF/config/shell-startup/mod"
+}
+
+# Regression: only the first alias on a line was located.
+@test "an alias defined after others on one line is located" {
+  cat > "$FAKE_DF/config/shell-startup/mod" << 'EOT'
+alias wha=1 whmany=2
+alias wha='a b' whb="c \" # d" whc=e\ f whmany=2
+alias wha=1; whmany=2
+echo an alias for whmany=2
+EOT
+
+  where_shell "alias whmany=2; where whmany"
+  assert_success
+  assert_output "whmany:alias:1:$FAKE_DF/config/shell-startup/mod
+whmany:alias:2:$FAKE_DF/config/shell-startup/mod"
+}
+
+# Regression: any # earlier on the line was taken for the start of a comment.
+@test "an alias after a # that starts no comment is located" {
+  cat > "$FAKE_DF/config/shell-startup/mod" << 'EOT'
+((${#x})) && alias whhash=1
+x='# a'; alias whhash=2
+x=" # b"; alias whhash=3
+x=\#; alias whhash=4
+EOT
+
+  where_shell "alias whhash=true; where whhash"
+  assert_success
+  assert_output "whhash:alias:1:$FAKE_DF/config/shell-startup/mod
+whhash:alias:2:$FAKE_DF/config/shell-startup/mod
+whhash:alias:3:$FAKE_DF/config/shell-startup/mod
+whhash:alias:4:$FAKE_DF/config/shell-startup/mod"
+}
+
+# Regression: grep's file:line:text output was split at the first colon.
+@test "an alias in a path with a colon is located" {
+  local df="$BATS_TEST_TMPDIR/d:f"
+  mkdir -p "$df/config/shell-startup"
+  printf '\nalias whcolon=true\n' > "$df/config/shell-startup/mod"
+
+  where_shell "alias whcolon=true; DOTFILES='$df'; where whcolon"
+  assert_success
+  assert_output "whcolon:alias:2:$df/config/shell-startup/mod"
+}
+
 @test "the shell history is not searched for an alias" {
   printf 'alias whhist=true\n' > "$FAKE_HOME/.bash_history"
 
@@ -190,6 +308,40 @@ where whfunc"
   where_shell "source '$BATS_TEST_TMPDIR/funcs.sh'; shopt -s extdebug
     where whfunc > /dev/null; shopt extdebug"
   assert_output --regexp '^extdebug[[:space:]]+on$'
+}
+
+# Regression: under set -u, reading an unset array element or an unset
+# DOTFILES ended the call. The trailing echo proves the line ran to its end.
+@test "where works in a shell with set -u" {
+  printf 'alias whnounset=true\n' > "$FAKE_HOME/.bashrc"
+
+  where_shell "alias whnounset=true; unset DOTFILES; set -u
+    where whnounset; echo done"
+  assert_success
+  assert_output "whnounset:alias:1:$FAKE_HOME/.bashrc
+done"
+}
+
+# Regression: the fake HOME has no ~/.bash*, so that search pattern matches
+# nothing, which under failglob aborted the command line.
+@test "where works in a shell with failglob, and leaves it on" {
+  printf 'alias whfailglob=true\n' > "$FAKE_HOME/.profile"
+
+  where_shell "alias whfailglob=true; shopt -s failglob
+    where whfailglob; shopt failglob"
+  assert_success
+  assert_line --index 0 "whfailglob:alias:1:$FAKE_HOME/.profile"
+  assert_line --index 1 --regexp '^failglob[[:space:]]+on$'
+}
+
+# Regression: 010-general aliases grep, and an alias in effect when the module
+# is read becomes part of the function. Source it again under a broken one.
+@test "a grep alias in the calling shell does not reach the search" {
+  printf 'alias whgrep=true\n' > "$FAKE_DF/config/shell-startup/mod"
+
+  where_shell "alias grep=false whgrep=true; source '$MODULE'; where whgrep"
+  assert_success
+  assert_output "whgrep:alias:1:$FAKE_DF/config/shell-startup/mod"
 }
 
 @test "the module defines nothing in a non-interactive shell" {

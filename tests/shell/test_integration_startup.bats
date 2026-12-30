@@ -44,6 +44,14 @@ setup() {
   refute_output --partial '.gitignore'
 }
 
+@test "an interactive login shell has the where function" {
+  # The unit tests source the module themselves; this is the only one that
+  # reaches it through the loader and its interactive guard.
+  dotfiles_login_interactive "$IMAGE" 'echo "where=$(type -t where)"'
+  assert_success
+  assert_output --partial 'where=function'
+}
+
 @test "the double-source guard prevents a re-source from changing PATH" {
   dotfiles_login "$IMAGE" '
     before="$PATH"
