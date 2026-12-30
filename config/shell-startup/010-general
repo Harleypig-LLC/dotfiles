@@ -152,7 +152,9 @@ alias g='grep --color=auto'
 
 function sudo() {
   if [[ $(type -t -- "$1") == "alias" ]]; then
-    set -- bash -ic "$(alias "$1"); $(printf "%q " "$@")"
+    # The newline is required: bash expands aliases as it reads a line, so an
+    # alias defined on the line that uses it is not found.
+    set -- bash -ic "$(alias "$1")"$'\n'"$(printf "%q " "$@")"
   fi
 
   echo "Executing: sudo $*"

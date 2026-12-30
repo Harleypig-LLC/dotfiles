@@ -51,3 +51,39 @@ setup() {
   assert_equal "$stderr" ''
   assert_equal "$(cat "$BIN/sudo.args")" '-n true'
 }
+
+# #765 - the alias was defined and used on one line of the bash -c payload,
+# and bash expands aliases as it reads a line, so the command was not found.
+# The stub runs the payload without startup files, so only the payload itself
+# can define the alias. setsid detaches it from any terminal: an interactive
+# bash stops until it is in the foreground, which hangs `timeout bats ...`.
+stub_sudo_running_bash() {
+  # shellcheck disable=SC2016  # $@ expands when the stub runs
+  make_script_stub "$BIN" sudo \
+    'exec setsid --wait bash --norc --noprofile "${@:2}"'
+
+  # type -t reports an alias only while alias expansion is on, as it is in the
+  # interactive shells the wrapper serves.
+  shopt -s expand_aliases
+}
+
+@test "sudo wrapper expands an alias and keeps its arguments intact" {
+  stub_sudo_running_bash
+  alias zzgreet='printf "<%s>\n" hello'
+
+  run --separate-stderr sudo zzgreet a 'b  c'
+
+  assert_success
+  assert_line '<hello>'
+  assert_line '<a>'
+  assert_line '<b  c>'
+}
+
+@test "sudo wrapper passes an aliased command's exit status through" {
+  stub_sudo_running_bash
+  alias zzfail='(exit 3)'
+
+  run --separate-stderr sudo zzfail
+
+  assert_failure 3
+}
