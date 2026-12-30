@@ -58,6 +58,10 @@ on:
 jobs:
   publish:
     runs-on: ubuntu-latest
+    # The slowest of 57 image jobs to 2026-12-28 took 109 s (#710). The limit
+    # is set here because a job that calls a reusable workflow cannot take
+    # timeout-minutes, so tool-images.yml has nowhere to put one.
+    timeout-minutes: 15
     # The namespace the images publish to: the Harleypig-LLC org, which owns
     # this repository, so its GITHUB_TOKEN may create and push the packages.
     # The personal ghcr.io/harleypig namespace refuses that token since the
@@ -97,6 +101,7 @@ jobs:
       # run reads the highest tag's label anonymously.
       - name: Log in to ghcr
         if: inputs.push
+        timeout-minutes: 5
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ACTOR: ${{ github.actor }}
@@ -112,6 +117,7 @@ jobs:
       # denial. The credential goes on curl's stdin, never a command line.
       - name: Plan ${{ matrix.tool }}
         id: plan
+        timeout-minutes: 5
         env:
           IMAGE: ${{ env.REGISTRY_NS }}/${{ matrix.tool }}
           SERIES: ${{ matrix.series }}
@@ -143,6 +149,7 @@ jobs:
       # still runs under a local-only tag, and the push step refuses it.
       - name: Build ${{ matrix.tool }}
         if: steps.plan.outputs.build == 'true'
+        timeout-minutes: 10
         env:
           REF: ${{ env.REGISTRY_NS }}/${{ matrix.tool }}:${{ steps.plan.outputs.tag || 'unplanned' }}
           CONTEXT: ${{ matrix.context }}
@@ -161,6 +168,7 @@ jobs:
       # this one, or a hand push, may have taken the tag since the plan.
       - name: Push ${{ matrix.tool }}
         if: inputs.push && steps.plan.outputs.build == 'true'
+        timeout-minutes: 5
         env:
           TAG: ${{ steps.plan.outputs.tag }}
           REF: ${{ env.REGISTRY_NS }}/${{ matrix.tool }}:${{ steps.plan.outputs.tag }}

@@ -1,6 +1,6 @@
 <!-- BEGIN GENERATED CI DESCRIPTION -->
 
-This section is generated from the workflow files in `.github/workflows/`. Do not edit between the two marker lines: a change here is refused the next time it is regenerated. Anything outside the markers is kept as written.
+This section is generated from the workflow files in `.github/workflows/`. Put your own text outside the two marker lines, where it is kept as written: an edit between them stops this section from being updated. Each workflow's file digest below goes out of date with any change to that file, including a change to a step this section does not describe.
 
 ## What CI does
 
@@ -12,9 +12,8 @@ This section is generated from the workflow files in `.github/workflows/`. Do no
   - the "docs-links / track" check runs (after "links" finishes; only when its condition holds)
 - When a pull request is opened, updated with new commits or reopened, and it changes files matching `.github/workflows/docs-links.yml` →
   - the "docs-links / links" check runs
-  - the "docs-links / track" check runs (after "links" finishes; only when its condition holds)
 - When another workflow calls `publish-tool-images` →
-  - the "publish-tool-images / publish" check runs
+  - the "publish-tool-images / publish" check runs (once per matrix entry)
 - When a `branch_protection_rule` event happens →
   - the "scorecard / Scorecard analysis" check runs
 - On a schedule, every Monday, at 14:20 UTC (`20 14 * * 1`) →
@@ -53,23 +52,21 @@ This section is generated from the workflow files in `.github/workflows/`. Do no
   - the "tool-images / publish" check runs (only when its condition holds)
 - When a pull request is opened, updated with new commits or reopened, and it changes files matching `.github/scripts/tool-image-plan`, `config/docker/perl-tools/**`, `config/docker/code-tools/**`, `config/docker/python-tools/**`, `.github/workflows/publish-tool-images.yml` or `.github/workflows/tool-images.yml` →
   - the "tool-images / verify" check runs (only when its condition holds)
-  - the "tool-images / publish" check runs (only when its condition holds)
 - When someone starts the `tool-images` workflow by hand →
   - the "tool-images / verify" check runs (only when its condition holds)
   - the "tool-images / publish" check runs (only when its condition holds)
 - On a schedule, every Monday, at 14:50 UTC (`50 14 * * 1`) →
-  - the "vendored-check / selftest" check runs (only when its condition holds)
   - the "vendored-check / check" check runs (only when its condition holds)
 - When someone starts the `vendored-check` workflow by hand →
-  - the "vendored-check / selftest" check runs (only when its condition holds)
   - the "vendored-check / check" check runs (only when its condition holds)
 - When a pull request is opened, updated with new commits or reopened, and it changes files matching `.github/workflows/vendored-check.yml` →
   - the "vendored-check / selftest" check runs (only when its condition holds)
-  - the "vendored-check / check" check runs (only when its condition holds)
 
 ## Details
 
 ### docs-links (`docs-links.yml`)
+
+File digest: `sha256:9146684072a8da69`
 
 Runs on:
 
@@ -81,15 +78,16 @@ Runs on:
 
 #### links (`links`)
 
-- What it does: links
+- Runs every time this workflow does
 
 #### track (`track`)
 
-- What it does: track
 - Waits on: `links`
 - Runs only when: `always() && github.event_name != 'pull_request' && needs.links.outputs.rc != ''`
 
 ### publish-tool-images (`publish-tool-images.yml`)
+
+File digest: `sha256:7a80a1cada445f54`
 
 Runs on:
 
@@ -98,13 +96,14 @@ Runs on:
 
 #### publish (`publish`)
 
-- What it does: publish
 - Matrix:
   - include: `tool=perl-tools, context=config/docker/perl-tools, modules=Perl::Tidy@20250912 Perl::Critic@1.156, series=1.1`
   - include: `tool=code-tools, context=config/docker/code-tools, modules=, series=0.7`
   - include: `tool=python-tools, context=config/docker/python-tools, modules=, series=1.1`
 
 ### scorecard (`scorecard.yml`)
+
+File digest: `sha256:2ab5a03515014e80`
 
 Runs on:
 
@@ -116,9 +115,11 @@ Runs on:
 
 #### Scorecard analysis (`analysis`)
 
-- What it does: Scorecard analysis
+- Runs every time this workflow does
 
 ### secret-scan (`secret-scan.yml`)
+
+File digest: `sha256:a2295ee8294fc5e5`
 
 Runs on:
 
@@ -126,9 +127,11 @@ Runs on:
 
 #### trufflehog (`trufflehog`)
 
-- What it does: trufflehog
+- Runs every time this workflow does
 
 ### tests (`tests.yml`)
+
+File digest: `sha256:d5bca921176b8e70`
 
 Runs on:
 
@@ -139,37 +142,39 @@ Runs on:
 
 #### bats (`bats`)
 
-- What it does: bats
+- Runs every time this workflow does
 
 #### meta (`meta`)
 
-- What it does: meta
+- Runs every time this workflow does
 
 #### perl (`perl`)
 
-- What it does: perl
+- Runs every time this workflow does
 
 #### perl-compile (`perl-compile`)
 
-- What it does: perl-compile
+- Runs every time this workflow does
 
 #### python (`python`)
 
-- What it does: python
+- Runs every time this workflow does
 
 #### pester (`pester`)
 
-- What it does: pester
+- Runs every time this workflow does
 
 #### pre-commit (`pre-commit`)
 
-- What it does: pre-commit
+- Runs every time this workflow does
 
 #### json-schema (`json-schema`)
 
-- What it does: json-schema
+- Runs every time this workflow does
 
 ### tool-images (`tool-images.yml`)
+
+File digest: `sha256:cbae4637bf6700fe`
 
 Runs on:
 
@@ -182,17 +187,17 @@ Runs on:
 
 #### verify (`verify`)
 
-- What it does: verify
 - Runs only when: `github.event_name == 'pull_request' || github.ref != 'refs/heads/master'`
 - Calls the reusable workflow `./.github/workflows/publish-tool-images.yml`
 
 #### publish (`publish`)
 
-- What it does: publish
 - Runs only when: `github.event_name != 'pull_request' && github.ref == 'refs/heads/master'`
 - Calls the reusable workflow `./.github/workflows/publish-tool-images.yml`
 
 ### vendored-check (`vendored-check.yml`)
+
+File digest: `sha256:8b2b7d08e81769eb`
 
 Runs on:
 
@@ -204,12 +209,10 @@ Runs on:
 
 #### selftest (`selftest`)
 
-- What it does: selftest
 - Runs only when: `github.event_name == 'pull_request'`
 
 #### check (`check`)
 
-- What it does: check
 - Runs only when: `github.event_name != 'pull_request'`
 
-<!-- END GENERATED CI DESCRIPTION sha256:cff136d8e73975ea -->
+<!-- END GENERATED CI DESCRIPTION sha256:17495c126e5333f2 -->

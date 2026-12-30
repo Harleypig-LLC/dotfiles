@@ -18,6 +18,13 @@ name: tests
 #   - json-schema: validate the xdg-audit program database (pristine mirror
 #                 against xdg-ninja's schema; local overlay against the
 #                 overlay superset schema) with check-jsonschema
+#
+# Every job's timeout-minutes is about three times its slowest successful
+# run, rounded up, with a floor of 10; the comment beside each gives that run,
+# measured over 60 runs, 2026-11-29 to 2026-12-23 (#710). A step that fetches from an
+# outside service has a shorter limit of its own, so a stalled mirror fails
+# there, by name. A job that nears its limit gets investigated and made
+# faster; the limit is not the thing to raise.
 
 on:
   push:
@@ -31,6 +38,7 @@ permissions:
 jobs:
   bats:
     runs-on: ubuntu-latest
+    timeout-minutes: 30  # slowest run 512 s
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -41,6 +49,7 @@ jobs:
       # resolves bats-support/assert/file from /usr/lib/bats by default; the
       # tests add this checkout's lib/bats to BATS_LIB_PATH for bats-toolbox.
       - name: Install bats and helper libraries
+        timeout-minutes: 5
         run: |
           sudo apt-get update
           sudo apt-get install -y bats bats-support bats-assert bats-file tmux
@@ -61,6 +70,7 @@ jobs:
   # test_docker_wrapper.bats guards it.
   meta:
     runs-on: ubuntu-latest
+    timeout-minutes: 10  # slowest run 62 s
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -68,20 +78,38 @@ jobs:
           persist-credentials: false
 
       - name: Install bats and helper libraries
+        timeout-minutes: 5
         run: |
           sudo apt-get update
           sudo apt-get install -y bats bats-support bats-assert bats-file
 
       - name: Install pinned shellcheck and shfmt
+        timeout-minutes: 5
         run: |
+          # Each checksum is the sha256 of that release's asset; bump it with
+          # its version. GitHub reports it as the asset's `digest`:
+          #   gh api repos/<owner>/<repo>/releases/tags/<version> \
+          #     --jq '.assets[] | [.name, .digest] | @tsv'
           SC_VER=v0.11.0
+          SC_SHA256=8c3be12b05d5c177a04c29e3c78ce89ac86f1595681cab149b65b97c4e227198
           # Held at v3.13.1; the reason and how to move it are at the shfmt
           # FROM in config/docker/code-tools/Dockerfile (#750 - shfmt hold).
           SHFMT_VER=v3.13.1
-          curl -fsSL "https://github.com/koalaman/shellcheck/releases/download/${SC_VER}/shellcheck-${SC_VER}.linux.x86_64.tar.xz" | tar -xJ
+          SHFMT_SHA256=fb096c5d1ac6beabbdbaa2874d025badb03ee07929f0c9ff67563ce8c75398b1
+
+          cd "$RUNNER_TEMP"
+          curl -fsSL -o shellcheck.tar.xz "https://github.com/koalaman/shellcheck/releases/download/${SC_VER}/shellcheck-${SC_VER}.linux.x86_64.tar.xz"
+          curl -fsSL -o shfmt "https://github.com/mvdan/sh/releases/download/${SHFMT_VER}/shfmt_${SHFMT_VER}_linux_amd64"
+
+          # Nothing is unpacked or installed until both match.
+          sha256sum --check --strict - <<EOF
+          ${SC_SHA256}  shellcheck.tar.xz
+          ${SHFMT_SHA256}  shfmt
+          EOF
+
+          tar -xJf shellcheck.tar.xz
           sudo install -m 0755 "shellcheck-${SC_VER}/shellcheck" /usr/local/bin/shellcheck
-          sudo curl -fsSL -o /usr/local/bin/shfmt "https://github.com/mvdan/sh/releases/download/${SHFMT_VER}/shfmt_${SHFMT_VER}_linux_amd64"
-          sudo chmod 0755 /usr/local/bin/shfmt
+          sudo install -m 0755 shfmt /usr/local/bin/shfmt
           shellcheck --version
           shfmt --version
 
@@ -97,6 +125,7 @@ jobs:
   # so this passes across Perl::Tidy / Pod::Text versions.
   perl:
     runs-on: ubuntu-latest
+    timeout-minutes: 10  # slowest run 99 s
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -109,6 +138,7 @@ jobs:
       # envsubst, which bin/check-dotfiles needs; without it xdg-audit.t skips
       # those tests rather than failing, so it is installed explicitly.
       - name: Install perl test dependencies
+        timeout-minutes: 5
         run: |
           sudo apt-get update
           sudo apt-get install -y libtest-cmd-perl libtest-pod-perl perltidy \
@@ -128,6 +158,7 @@ jobs:
   # path-filtered workflow's skipped-check blocking merges.
   perl-compile:
     runs-on: ubuntu-latest
+    timeout-minutes: 15  # slowest run 227 s
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -135,38 +166,59 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      # Skipping is allowed only on a positive reading: the change list was
+      # read, it is not empty, and nothing in it is perl toolchain. A list
+      # that is missing, empty, or over 50 files builds (#710).
+      # test_ci_perl_compile_selector.bats runs this script.
       - name: Detect perl-toolchain changes
         id: changed
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
-          base="${{ github.event.pull_request.base.sha }}"
-
-          # push to master (no PR context) — always run.
-          if [[ -z $base ]]; then
+          build() {
+            echo "building Perl: $1"
             echo "run=1" >> "$GITHUB_OUTPUT"
             exit 0
+          }
+
+          # A push to master or a manual run has no PR base.
+          [[ -n $BASE_SHA ]] || build "not a pull request"
+
+          if ! files=$(git diff --name-only "$BASE_SHA...HEAD"); then
+            echo "::warning::could not diff against $BASE_SHA; building Perl to be safe"
+            build "the change list could not be read"
           fi
 
-          if git diff --name-only "$base...HEAD" | grep -qE \
-            '^(lib/version-managers/perl|config/vmgr/perl|config/shell-startup/perl|tests/docker/perl/.*|tests/shell/test_integration_vmgr_perl\.bats|tests/helpers/common\.bash)$'; then
-            echo "run=1" >> "$GITHUB_OUTPUT"
-          else
-            echo "no perl-toolchain changes — skipping the Perl build"
+          [[ -n $files ]] || build "the change list is empty"
+
+          count=$(wc -l <<< "$files")
+          ((count <= 50)) || build "$count files changed"
+
+          if grep -qE \
+            '^(lib/version-managers/perl|config/vmgr/perl|config/shell-startup/perl|tests/docker/perl/.*|tests/shell/test_integration_vmgr_perl\.bats|tests/helpers/common\.bash)$' \
+            <<< "$files"; then
+            build "the perl toolchain changed"
           fi
+
+          echo "no perl-toolchain changes — skipping the Perl build"
 
       - name: Install bats and helper libraries
         if: steps.changed.outputs.run == '1'
+        timeout-minutes: 5
         run: |
           sudo apt-get update
           sudo apt-get install -y bats bats-support bats-assert bats-file
 
       - name: Build a real Perl + module set (perlbrew reconcile lifecycle)
         if: steps.changed.outputs.run == '1'
+        timeout-minutes: 10
         run: |
           VMGR_PERL_COMPILE=1 bats tests/shell/test_integration_vmgr_perl.bats \
             --filter 'builds a real'
 
   python:
     runs-on: ubuntu-latest
+    timeout-minutes: 10  # slowest run 20 s
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -179,6 +231,7 @@ jobs:
           python-version: '3.x'
 
       - name: Install pytest
+        timeout-minutes: 5
         run: pip install --require-hashes -r .github/requirements/pytest.txt
 
       # tests/python/ has no tests yet; run pytest only once some exist so
@@ -206,6 +259,7 @@ jobs:
   # tests/powershell/ first.
   pester:
     runs-on: ubuntu-latest
+    timeout-minutes: 10  # slowest run 44 s
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -213,6 +267,7 @@ jobs:
           persist-credentials: false
 
       - name: Run the Pester suites in the pinned pwsh image
+        timeout-minutes: 5
         env:
           PESTER_VERSION: 5.9.1
         run: |
@@ -234,6 +289,7 @@ jobs:
 
   pre-commit:
     runs-on: ubuntu-latest
+    timeout-minutes: 10  # slowest run 138 s
     permissions: {}
     steps:
       - name: Checkout
@@ -247,6 +303,7 @@ jobs:
           python-version: '3.x'
 
       - name: Install pre-commit
+        timeout-minutes: 5
         run: pip install --require-hashes -r .github/requirements/pre-commit.txt
 
       # no-commit-to-branch is a local-only guard; skip it in CI (the run on
@@ -265,6 +322,7 @@ jobs:
   # run, so this CI gate and commit-time checks stay in lock-step.
   json-schema:
     runs-on: ubuntu-latest
+    timeout-minutes: 10  # slowest run 34 s
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -277,6 +335,7 @@ jobs:
           python-version: '3.x'
 
       - name: Install check-jsonschema
+        timeout-minutes: 5
         run: pip install --require-hashes -r .github/requirements/check-jsonschema.txt
 
       - name: Validate vendored programs against the pristine schema
