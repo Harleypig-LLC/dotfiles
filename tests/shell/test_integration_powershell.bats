@@ -169,33 +169,61 @@ PS_REPORT='
   refute_output --partial 'is not recognized'
 }
 
-# Writes label=function for each key bound to one of the inputrc ports, and
-# for Ctrl+x on its own, which the Windows edit mode binds to Cut.
+# Writes label=function for each key bound to one of the inputrc ports.
+# PSReadLine lists a vi command-mode key in angle brackets: <k> is k in
+# command mode, and k alone would be k when inserting.
 PS_KEYS='
   Get-PSReadLineKeyHandler -Bound |
-    Where-Object Key -in "UpArrow", "DownArrow", "Ctrl+x,l", "Ctrl+x" |
+    Where-Object Key -match "^<?(UpArrow|DownArrow|Ctrl\+x,l|j|k)>?$" |
     ForEach-Object { Write-Output "key:$($_.Key)=$($_.Function)" }
 '
 
-@test "interactive pwsh binds the inputrc macros to PSReadLine keys" {
+@test "interactive pwsh edits the command line in vi mode" {
+  ps_startup_interactive '
+    $o = Get-PSReadLineOption
+    Write-Output "editMode=$($o.EditMode)"
+    Write-Output "indicator=$($o.ViModeIndicator)"
+  '
+  assert_success
+  assert_line --partial 'editMode=Vi'
+  assert_line --partial 'indicator=Cursor'
+  refute_output --partial 'Exception'
+}
+
+@test "interactive pwsh binds the inputrc macros in both vi modes" {
   ps_startup_interactive "$PS_KEYS"
   assert_success
   assert_line --partial 'key:UpArrow=HistorySearchBackward'
   assert_line --partial 'key:DownArrow=HistorySearchForward'
   assert_line --partial 'key:Ctrl+x,l=PipeToPager'
+  assert_line --partial 'key:<UpArrow>=HistorySearchBackward'
+  assert_line --partial 'key:<DownArrow>=HistorySearchForward'
+  assert_line --partial 'key:<Ctrl+x,l>=PipeToPager'
   refute_output --partial 'Exception'
 }
 
-@test "interactive pwsh leaves Ctrl+x as Cut in the Windows edit mode" {
-  # The current-user all-hosts profile runs before the one ps_run writes, so
-  # the edit mode is already Windows when the startup binds its keys.
-  ps_startup_interactive "$PS_KEYS" 'mkdir -p ~/.config/powershell
-    echo "Set-PSReadLineOption -EditMode Windows" \
-      > ~/.config/powershell/profile.ps1'
+@test "interactive pwsh searches history with k and j in command mode only" {
+  ps_startup_interactive "$PS_KEYS"
   assert_success
-  assert_line --partial 'key:Ctrl+x=Cut'
-  assert_line --partial 'key:UpArrow=HistorySearchBackward'
-  refute_output --partial 'PipeToPager'
+  assert_line --partial 'key:<k>=HistorySearchBackward'
+  assert_line --partial 'key:<j>=HistorySearchForward'
+  refute_output --partial 'key:k='
+  refute_output --partial 'key:j='
+}
+
+@test "interactive pwsh moves up two and three directories with ... and ...." {
+  ps_startup_interactive '
+    Set-Location /usr/share/doc
+    ...
+    Write-Output "two=[$((Get-Location).Path)]"
+    Set-Location /usr/share/doc
+    ....
+    Write-Output "three=[$((Get-Location).Path)]"
+  '
+  assert_success
+  assert_line --partial "two=[/usr]"
+  assert_line --partial "three=[/]"
+  refute_output --partial 'is not recognized'
 }
 
 @test "interactive pwsh Ctrl+x l pipes the line and its errors to less" {
