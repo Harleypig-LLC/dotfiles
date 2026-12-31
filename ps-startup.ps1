@@ -10,6 +10,18 @@
 # tests/shell/test_integration_powershell.bats enforces it for the repo's
 # modules.
 
+# This file is for pwsh 7 ("Core"). Windows PowerShell 5.1 ("Desktop") gets
+# ps-startup-system.ps1, which sets the environment and nothing else, so this
+# setup stops here if a profile ever points 5.1 at it. 5.1 parses the whole
+# file before running any of it, so the file has to stay parseable there for
+# this guard to be reached; the modules it loads need not be.
+if ($PSVersionTable.PSEdition -eq 'Desktop') {
+    Write-Warning ("ps-startup.ps1 is for pwsh 7 and loaded nothing. " +
+                   "Run powershell/ps-profile.ps1 to point this profile at " +
+                   "ps-startup-system.ps1.")
+    return
+}
+
 # Declare and initialize variables, making some of them dual purpose
 $scriptPath = $MyInvocation.MyCommand.Path
 

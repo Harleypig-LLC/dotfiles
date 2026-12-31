@@ -51,6 +51,8 @@ Describe 'Install-Prereqs.ps1' {
     Mock Invoke-Python3 { $global:LASTEXITCODE = 0 }
     Mock Invoke-Uv { $global:LASTEXITCODE = 0 }
     Mock Invoke-Installer { 0 }
+    # The real one would rewrite this machine's PowerShell profiles.
+    Mock Invoke-ProfileScript { }
     Mock py { }
     Mock Invoke-ChocolateyBootstrap { }
     Mock Invoke-WebRequest { }
@@ -896,6 +898,7 @@ Describe 'Install-Prereqs.ps1' {
       }
       Mock Repair-Python3 { New-StepResult -Status ok }
       Mock Set-MsysSymlinkMode { New-StepResult -Status ok }
+      Mock Repair-PowerShellProfile { New-StepResult -Status ok }
       Mock Repair-PathValue { New-StepResult -Status ok }
     }
 
@@ -1010,10 +1013,12 @@ Describe 'Install-Prereqs.ps1' {
 
       & $run 'user' | Out-Null
       Should -Invoke Repair-Python3 -Times 0
+      Should -Invoke Repair-PowerShellProfile -Times 0
       Should -Invoke Repair-PathValue -Times 0
       & $run 'dotfiles' | Should -Be 0
       Should -Invoke Repair-Python3 -Times 1
       Should -Invoke Set-MsysSymlinkMode -Times 1
+      Should -Invoke Repair-PowerShellProfile -Times 1 -Exactly -ParameterFilter { $DotfilesRoot -eq $dotfiles }
       Should -Invoke Repair-PathValue -Times 1 -Exactly -ParameterFilter { $Scope -eq 'Machine' }
       Should -Invoke Repair-PathValue -Times 1 -Exactly -ParameterFilter { $Scope -eq 'User' }
     }
@@ -1426,6 +1431,53 @@ Describe 'Install-Prereqs.ps1' {
       Mock Get-UserEnvironmentValue { $null }
       (Set-MsysSymlinkMode -WhatIf).Status | Should -Be 'would fix'
       Should -Invoke Write-UserEnvironmentValue -Times 0
+    }
+  }
+
+  Describe 'Repair-PowerShellProfile' {
+    BeforeAll {
+      $profileResult = {
+        param($Edition, $Status, $Detail = '')
+        [pscustomobject]@{ Edition = $Edition; Profile = "profiles/$Edition/profile.ps1"; Status = $Status; Detail = $Detail }
+      }
+    }
+
+    It 'is ok, naming the editions, when every profile is' {
+      Mock Invoke-ProfileScript { (& $profileResult Core ok), (& $profileResult Desktop ok) }
+      $r = Repair-PowerShellProfile -DotfilesRoot 'root'
+      $r.Status | Should -Be 'ok'
+      $r.Detail | Should -Be 'Core and Desktop'
+      $r.Lines | Should -BeNullOrEmpty
+    }
+
+    It 'is fixed, naming the profile that changed' {
+      Mock Invoke-ProfileScript { (& $profileResult Core fixed 'created'), (& $profileResult Desktop ok) }
+      $r = Repair-PowerShellProfile -DotfilesRoot 'root'
+      $r.Status | Should -Be 'fixed'
+      $r.Detail | Should -Be 'Core: created'
+      $r.Lines | Should -Be 'profiles/Core/profile.ps1'
+    }
+
+    It 'fails when one profile failed, whatever the other did' {
+      Mock Invoke-ProfileScript { (& $profileResult Core FAILED 'no startup'), (& $profileResult Desktop fixed 'created') }
+      $r = Repair-PowerShellProfile -DotfilesRoot 'root'
+      $r.Status | Should -Be 'FAILED'
+      $r.Detail | Should -Be 'Core: no startup; Desktop: created'
+    }
+
+    It 'fails when the script reports nothing' {
+      Mock Invoke-ProfileScript { }
+      (Repair-PowerShellProfile -DotfilesRoot 'root').Status | Should -Be 'FAILED'
+    }
+
+    It 'previews under -WhatIf and changes otherwise' {
+      Mock Invoke-ProfileScript { & $profileResult Core 'would fix' 'created' }
+      $WhatIfPreference = $true
+      (Repair-PowerShellProfile -DotfilesRoot 'root').Status | Should -Be 'would fix'
+      Should -Invoke Invoke-ProfileScript -Times 1 -Exactly -ParameterFilter { $Preview }
+      $WhatIfPreference = $false
+      Repair-PowerShellProfile -DotfilesRoot 'root' | Out-Null
+      Should -Invoke Invoke-ProfileScript -Times 1 -Exactly -ParameterFilter { -not $Preview }
     }
   }
 }

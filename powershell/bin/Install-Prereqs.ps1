@@ -40,8 +40,10 @@
 
   When dotfiles is part of the target, its built-in setup steps run too:
   the ~\.local\bin\python3.exe link and User PATH order, the MSYS symlink
-  mode, removing repeated entries and those whose directory is missing from
-  the User and the Machine PATH (the Machine one in the elevated pass).
+  mode, each PowerShell edition's profile pointed at this checkout
+  (powershell/ps-profile.ps1), and removing repeated entries and those whose
+  directory is missing from the User and the Machine PATH (the Machine one
+  in the elevated pass).
   They are fixes, not packages.
 
   Each item reports ok, fixed, would fix, skipped, FAILED: <reason>, or
@@ -2044,6 +2046,60 @@ function Set-MsysSymlinkMode {
   New-StepResult -Status fixed -Detail "MSYS=$value"
 }
 
+<#
+.SYNOPSIS
+  Runs powershell/ps-profile.ps1 and returns its result objects, one per
+  PowerShell edition. The tests mock this.
+#>
+function Invoke-ProfileScript {
+  [CmdletBinding()]
+  param (
+    [Parameter(Mandatory)]
+    [string]$DotfilesRoot,
+
+    # Report what would change, without changing it.
+    [switch]$Preview
+  )
+
+  $script = Join-Path -Path (Join-Path -Path $DotfilesRoot -ChildPath 'powershell') -ChildPath 'ps-profile.ps1'
+  & $script -PassThru -WhatIf:$Preview
+}
+
+<#
+.SYNOPSIS
+  dotfiles step: point each PowerShell edition's profile at this checkout's
+  startup file -- pwsh 7 at ps-startup.ps1, Windows PowerShell 5.1 at
+  ps-startup-system.ps1 -- repairing one that names another checkout.
+#>
+function Repair-PowerShellProfile {
+  [CmdletBinding()]
+  [OutputType([pscustomobject])]
+  param (
+    [Parameter(Mandatory)]
+    [string]$DotfilesRoot
+  )
+
+  $found = @(Invoke-ProfileScript -DotfilesRoot $DotfilesRoot -Preview:$WhatIfPreference)
+  if ($found.Count -eq 0) {
+    return New-StepResult -Status FAILED -Detail 'ps-profile.ps1 reported no profile'
+  }
+
+  # The worst status any profile reported is the step's.
+  $status = 'ok'
+  foreach ($s in 'fixed', 'would fix', 'FAILED') {
+    if ($found.Status -contains $s) { $status = $s }
+  }
+
+  $changed = @($found | Where-Object { $_.Status -ne 'ok' })
+  $detail = if ($changed.Count -eq 0) {
+    ($found.Edition -join ' and ')
+  } else {
+    ($changed | ForEach-Object { "$($_.Edition): $($_.Detail)" }) -join '; '
+  }
+
+  New-StepResult -Status $status -Detail $detail -Line @($changed | ForEach-Object { $_.Profile })
+}
+
 #endregion
 
 #region The run
@@ -2210,6 +2266,7 @@ function Invoke-PrereqRun {
     Write-Report 'dotfiles setup steps...'
     Invoke-PrereqItem -Results $results -Name 'python3 link' -Step { Repair-Python3 }
     Invoke-PrereqItem -Results $results -Name msys -Step { Set-MsysSymlinkMode }
+    Invoke-PrereqItem -Results $results -Name 'powershell profiles' -Step { Repair-PowerShellProfile -DotfilesRoot $DotfilesRoot }
   }
 
   if ($user.Count -gt 0) {

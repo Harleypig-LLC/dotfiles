@@ -1,6 +1,6 @@
 # Testing Strategy
 
-**Version:** v2.11.7
+**Version:** v2.11.8
 
 ## Purpose
 
@@ -277,6 +277,12 @@ self-activating once `tests/python/test_*.py` exist), **pester** (every
 ruleset, which is the operator's call (#590). Off Windows, the
 `Install-Prereqs.Tests.ps1` tests that need Windows paths skip with that
 reason (`tests/powershell/README.md`).
+
+The pwsh image has no Windows PowerShell 5.1, so CI holds
+`ps-startup-system.ps1` to its rules statically: it loads no other file and
+uses no syntax newer than 5.1. The two tests in
+`ps-startup-system.Tests.ps1` that start a real `powershell.exe` run on a
+Windows workstation only, and skip in CI with that reason.
 
 ## Test development
 

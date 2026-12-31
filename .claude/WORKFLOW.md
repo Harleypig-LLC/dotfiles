@@ -1,6 +1,6 @@
 # Repository Workflow
 
-**Version:** v1.24.0
+**Version:** v1.25.0
 
 ## Purpose
 
@@ -36,7 +36,10 @@ Repository-specific rules in this document override general principles in
 * **`shell-startup.md5`** - Blessed checksum of `shell-startup`, used by the
   `shell-startup-guard` skill to detect out-of-band changes (see
   *Shell-startup integrity guard*)
-* **`ps-startup.ps1`** - PowerShell initialization for Windows
+* **`ps-startup.ps1`** - PowerShell initialization for pwsh 7
+* **`ps-startup-system.ps1`** - The minimal startup for Windows PowerShell
+  5.1, the edition Windows ships: environment only, and it loads no other
+  file (see `powershell/README.md` *Two editions*)
 * **`CLAUDE.md`** - AI agent behavior specification
 * **`WORKFLOW.md`** - This file
 * **`TESTS.md`** - Testing framework and strategy

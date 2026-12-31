@@ -2,6 +2,38 @@
 
 This was developed using Powershell 7+.
 
+## Two editions
+
+Windows has two PowerShells, and they share nothing: not a profile, not
+user-installed modules, not the PSReadLine version.
+
+* **pwsh 7** (`pwsh.exe`, edition `Core`) is installed separately and is the
+  shell this setup is for. Its profile loads [`ps-startup.ps1`][startup]: the
+  prompt, aliases, PSReadLine settings and everything in `startup/`.
+* **Windows PowerShell 5.1** (`powershell.exe`, edition `Desktop`) ships with
+  Windows, and Windows and other tools run it. It is treated like a distro's
+  system python: left working, and nothing is built on it. Its profile loads
+  [`ps-startup-system.ps1`][system], which sets `DOTFILES`, `PROJECTS_DIR`
+  and `~/.local/bin` on `PATH`, and nothing else.
+
+The two are kept apart by construction. `ps-startup-system.ps1` is one file,
+complete in itself: it never loads another file, so nothing added to the
+pwsh 7 setup can reach 5.1. `ps-startup.ps1`, for its part, stops with a
+warning if 5.1 ever loads it. The scripts in `bin/` require pwsh 7 and are
+not on the 5.1 `PATH`.
+
+`$PSVersionTable.PSEdition` says which one a session is.
+
+[`ps-profile.ps1`](ps-profile.ps1) wires both profiles. Each edition reads its
+own `profile.ps1`, under `Documents\PowerShell` and
+`Documents\WindowsPowerShell`; the script writes the right startup line into
+each, and repairs a profile that names another checkout or a file that is
+gone. It is safe to run again at any time, `-WhatIf` shows what it would
+change, and `install-prereqs` runs it as one of the dotfiles steps.
+
+[startup]: ../ps-startup.ps1
+[system]: ../ps-startup-system.ps1
+
 ## Windows prerequisites: `install-prereqs`
 
 Run this first on a fresh Windows machine, before the profile is wired. It
@@ -49,9 +81,10 @@ are tried in order; installed by any tool counts as ok; nothing is
 uninstalled, and nothing is upgraded unless a pin differs. A `checkOnly` entry
 (git) is only looked for. Chocolatey itself is bootstrapped if it is missing.
 
-When dotfiles is part of the target, three built-in steps run as well: the
+When dotfiles is part of the target, four built-in steps run as well: the
 `~\.local\bin\python3.exe` link to the newest Python, ahead of WindowsApps in
-the User `PATH`; `MSYS=winsymlinks:nativestrict`; and removing repeated
+the User `PATH`; `MSYS=winsymlinks:nativestrict`; each PowerShell edition's
+profile pointed at this checkout (see *Two editions*); and removing repeated
 entries, and those whose directory is missing, from the User and the Machine
 `PATH` (the Machine one in the elevated window).
 
@@ -66,8 +99,9 @@ I am assuming `git` and `powershell 7+` have been installed and that the
 repositories (currently dotfiles, dotvim, and private_dotfiles) have been cloned
 in the appropriate locations.
 
-* Set the profile for powershell using the `ps-profile.ps1` script. Use
-  `ps-profile -h` for details.
+* Wire the profiles of both editions with the `ps-profile.ps1` script:
+  `pwsh -File powershell\ps-profile.ps1`. Use `-h` for details. Running
+  `install-prereqs` for dotfiles does this too.
 
 * Update your modules and scripts. See `Update-All -h` for details.
 
