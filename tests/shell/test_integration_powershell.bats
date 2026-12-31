@@ -554,8 +554,11 @@ STUB_PREP='
 
 # Runs a pwsh script with no profile, from /tmp/elsewhere rather than the
 # repo, so powershell/ps-profile.ps1 cannot lean on the caller's directory.
-# Each script points $PROFILE at a throwaway path before running it.
-# Arguments: the script, and optional bash run first. Sets $output/$status.
+# Each script names a throwaway directory with -ProfileDirectory, so the
+# container's own profile is not the one written. The cases themselves are
+# in tests/powershell/ps-profile.Tests.ps1; these prove the script end to
+# end, run by path. Arguments: the script, and optional bash run first.
+# Sets $output/$status.
 ps_profile_run() {
   run docker run --rm -v "$(dotfiles_root):/dotfiles:ro" -e PSCMD="$1" \
     -e PREP="${2:-}" "$PS_IMAGE" bash -c '
@@ -570,10 +573,9 @@ ps_profile_run() {
   # The profile directory does not exist yet. Each dot-sourced path is read
   # back through the parser, so the check does not depend on its quoting.
   ps_profile_run '
-    $PROFILE = "/tmp/new/profile.ps1"
-    & /dotfiles/powershell/ps-profile.ps1
+    & /dotfiles/powershell/ps-profile.ps1 -ProfileDirectory /tmp/new
     $ast = [Management.Automation.Language.Parser]::ParseFile(
-      $PROFILE, [ref]$null, [ref]$null)
+      "/tmp/new/profile.ps1", [ref]$null, [ref]$null)
     $ast.FindAll({
       param ($n)
       $n -is [Management.Automation.Language.CommandAst] -and
@@ -585,37 +587,41 @@ ps_profile_run() {
     }
   '
   assert_success
-  assert_line --partial 'Profile created at: /tmp/new/profile.ps1'
+  assert_line 'Core profile: fixed (created)'
+  assert_line '  /tmp/new/profile.ps1'
   assert_line 'sources=/dotfiles/ps-startup.ps1'
   assert_line 'exists=True'
 }
 
-@test "ps-profile leaves an existing profile untouched" {
-  # First a profile without the line, then one that already carries it.
+@test "ps-profile repairs a stale profile and leaves a correct one alone" {
+  # A profile naming another checkout, beside a per-host profile that names
+  # it too; then one that already carries the line.
   ps_profile_run '
-    $PROFILE = "/tmp/mine.ps1"
-    $before = (Get-FileHash $PROFILE).Hash
-    & /dotfiles/powershell/ps-profile.ps1
-    Write-Output "unchanged=$($before -eq (Get-FileHash $PROFILE).Hash)"
-    $PROFILE = "/tmp/done.ps1"
-    $before = (Get-FileHash $PROFILE).Hash
-    & /dotfiles/powershell/ps-profile.ps1
-    Write-Output "unchanged=$($before -eq (Get-FileHash $PROFILE).Hash)"
-  ' "printf '# mine\n' > /tmp/mine.ps1
-    printf '%s\n' '# mine' \". '/dotfiles/ps-startup.ps1'\" > /tmp/done.ps1"
+    & /dotfiles/powershell/ps-profile.ps1 -ProfileDirectory /tmp/stale
+    Write-Output "stale=$((Get-Content /tmp/stale/profile.ps1) -join "|")"
+    Write-Output "perhost=$(Test-Path /tmp/stale/Microsoft.PowerShell_profile.ps1)"
+    $before = (Get-FileHash /tmp/done/profile.ps1).Hash
+    & /dotfiles/powershell/ps-profile.ps1 -ProfileDirectory /tmp/done
+    Write-Output "unchanged=$($before -eq (Get-FileHash /tmp/done/profile.ps1).Hash)"
+  ' "mkdir /tmp/stale /tmp/done
+    printf '%s\n' '# mine' '. /old/clone/ps-startup.ps1' > /tmp/stale/profile.ps1
+    printf '%s\n' '. /old/clone/ps-startup.ps1' \
+      > /tmp/stale/Microsoft.PowerShell_profile.ps1
+    printf '%s\n' '# mine' \". '/dotfiles/ps-startup.ps1'\" > /tmp/done/profile.ps1"
   assert_success
-  assert_line --partial 'add the following line to your profile'
-  assert_line --partial ". '/dotfiles/ps-startup.ps1'"
-  assert_line --partial 'already includes the necessary content'
-  assert_equal "$(grep -c '^unchanged=True$' <<< "$output")" 2
+  assert_line --partial 'replaced the line that loaded /old/clone/ps-startup.ps1'
+  assert_line "stale=# mine|. '/dotfiles/ps-startup.ps1'"
+  assert_line 'perhost=False'
+  assert_line 'Core profile: ok'
+  assert_line 'unchanged=True'
 }
 
 @test "a profile from ps-profile loads the startup wherever the repo is" {
   # A copy of the startup under a path holding a space, run by path from
   # elsewhere; a fresh pwsh then dot-sources the profile it wrote.
   ps_profile_run '
-    $PROFILE = "/tmp/new/profile.ps1"
-    & "/tmp/my dots/powershell/ps-profile.ps1" | Out-Null
+    & "/tmp/my dots/powershell/ps-profile.ps1" -ProfileDirectory /tmp/new |
+      Out-Null
     Set-Content /tmp/load.ps1 ". /tmp/new/profile.ps1",
       "Write-Output DOTFILES=`$env:DOTFILES",
       "Write-Output interactive=`$DOTFILES_INTERACTIVE"
