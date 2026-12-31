@@ -187,6 +187,3 @@ if (Get-Command Set-PSReadLineKeyHandler -ErrorAction SilentlyContinue) {
 
   Remove-Variable pipeToPager, viMode
 }
-
-#: #-----------------------------------------------------------------------------
-# XXX: How do we do or mimic bash-completions?
