@@ -16,8 +16,9 @@ function Global:Set-ParentDirectory {
   }
 }
 
-function Global:Set-UpTwoLevels { Set-ParentDirectory -levels 2 }
-function Global:Set-UpThreeLevels { Set-ParentDirectory -levels 3 }
+# An alias cannot carry an argument, so ... and .... each need a function.
+function Global:Set-SecondParentDirectory { Set-ParentDirectory -levels 2 }
+function Global:Set-ThirdParentDirectory { Set-ParentDirectory -levels 3 }
 
 function Global:Get-PathEntry {
   <#
@@ -38,8 +39,8 @@ Set-Alias -Scope Global -Name l -Value Get-ChildItem
 Set-Alias -Scope Global -Name dumppath -Value Get-PathEntry
 
 Set-Alias -Scope Global -Name .. -Value Set-ParentDirectory
-Set-Alias -Scope Global -Name ... -Value Set-UpTwoLevels
-Set-Alias -Scope Global -Name .... -Value Set-UpThreeLevels
+Set-Alias -Scope Global -Name ... -Value Set-SecondParentDirectory
+Set-Alias -Scope Global -Name .... -Value Set-ThirdParentDirectory
 
 ##############################################################################
 # grep and diff, mirroring config/shell-startup/010-general. An alias cannot
@@ -111,6 +112,16 @@ if ((Get-ExternalCommand -Name colordiff) -and
 }
 
 #: #-----------------------------------------------------------------------------
+# vi editing, mirroring "set editing-mode vi" in config/readline/inputrc.
+# It comes before every key binding below: changing the edit mode puts all
+# the keys back to that mode's defaults. The mode shows in the cursor, a
+# line when inserting and a block in command mode, where inputrc puts
+# |INS| and <CMD> in the prompt.
+if (Get-Command Set-PSReadLineOption -ErrorAction SilentlyContinue) {
+  Set-PSReadLineOption -EditMode Vi -ViModeIndicator Cursor
+}
+
+#: #-----------------------------------------------------------------------------
 # History, mirroring the bash HIST* settings in
 # config/shell-startup/010-general. Without XDG_STATE_HOME (e.g. on Windows)
 # PSReadLine keeps its own default save path.
@@ -136,34 +147,45 @@ if (Get-Command Set-PSReadLineOption -ErrorAction SilentlyContinue) {
 # Key bindings, mirroring the macros in config/readline/inputrc. Ctrl+l
 # (clear-screen) and run-help need nothing here: PSReadLine already binds
 # Ctrl+l to ClearScreen and F1 to ShowCommandHelp in every edit mode.
+#
+# A vi binding belongs to one mode, insert unless -ViMode says otherwise, so
+# each key is bound once per mode it should work in. inputrc does the same
+# with its vi-insert and vi-command keymaps.
 if (Get-Command Set-PSReadLineKeyHandler -ErrorAction SilentlyContinue) {
-  Set-PSReadLineKeyHandler -Chord UpArrow -Function HistorySearchBackward
-  Set-PSReadLineKeyHandler -Chord DownArrow -Function HistorySearchForward
+  # Ctrl+x l: bash's "|& less" appended and run.
+  $pipeToPager = @{
+    Chord = 'Ctrl+x,l'
+    BriefDescription = 'PipeToPager'
+    Description = 'Run the line, errors too, through less or Out-Host -Paging'
+    ScriptBlock = {
+      $pager = 'Out-Host -Paging'
 
-  # Ctrl+x l: bash's "|& less" appended and run. The Windows edit mode binds
-  # Ctrl+x alone to Cut, which a chord on it would take over, so it is left
-  # unbound there.
-  if ((Get-PSReadLineOption).EditMode -ne 'Windows') {
-    $pipeToPager = @{
-      Chord = 'Ctrl+x,l'
-      BriefDescription = 'PipeToPager'
-      Description = 'Run the line, errors too, through less or Out-Host -Paging'
-      ScriptBlock = {
-        $pager = 'Out-Host -Paging'
-
-        if (Get-ExternalCommand -Name less) {
-          $pager = 'less'
-        }
-
-        [Microsoft.PowerShell.PSConsoleReadLine]::EndOfLine()
-        [Microsoft.PowerShell.PSConsoleReadLine]::Insert(" 2>&1 | $pager")
-        [Microsoft.PowerShell.PSConsoleReadLine]::AcceptLine()
+      if (Get-ExternalCommand -Name less) {
+        $pager = 'less'
       }
-    }
 
-    Set-PSReadLineKeyHandler @pipeToPager
-    Remove-Variable pipeToPager
+      [Microsoft.PowerShell.PSConsoleReadLine]::EndOfLine()
+      [Microsoft.PowerShell.PSConsoleReadLine]::Insert(" 2>&1 | $pager")
+      [Microsoft.PowerShell.PSConsoleReadLine]::AcceptLine()
+    }
   }
+
+  foreach ($viMode in 'Insert', 'Command') {
+    Set-PSReadLineKeyHandler -ViMode $viMode -Chord UpArrow `
+      -Function HistorySearchBackward
+    Set-PSReadLineKeyHandler -ViMode $viMode -Chord DownArrow `
+      -Function HistorySearchForward
+    Set-PSReadLineKeyHandler -ViMode $viMode @pipeToPager
+  }
+
+  # k and j search the history in command mode only; when inserting they
+  # are letters.
+  Set-PSReadLineKeyHandler -ViMode Command -Chord k `
+    -Function HistorySearchBackward
+  Set-PSReadLineKeyHandler -ViMode Command -Chord j `
+    -Function HistorySearchForward
+
+  Remove-Variable pipeToPager, viMode
 }
 
 #: #-----------------------------------------------------------------------------

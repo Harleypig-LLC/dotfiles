@@ -1,6 +1,6 @@
 # Testing Strategy
 
-**Version:** v2.11.8
+**Version:** v2.11.9
 
 ## Purpose
 
@@ -220,6 +220,21 @@ tests/scaffold/build-meta-tests   # (re)generate the meta tests first
 
 Run a single file or filter while iterating; reserve the full suite for
 pre-commit / CI.
+
+### On Windows, under Git Bash
+
+The npm-installed bats libraries and the docker harness each need one
+setting, or every test fails in `setup`:
+
+```bash
+export BATS_LIB_PATH="$(cygpath -u "$(npm root -g)")"
+MSYS_NO_PATHCONV=1 bats tests/shell/test_integration_powershell.bats
+```
+
+`BATS_LIB_PATH` is split on `:`, so a `C:\...` path breaks in two; `cygpath`
+gives the `/c/...` form. `MSYS_NO_PATHCONV=1` stops Git Bash rewriting the
+container side of `-v <repo>:/dotfiles`, which otherwise mounts the repo
+somewhere other than `/dotfiles`. Docker Desktop must be running.
 
 ### The perl suite
 
