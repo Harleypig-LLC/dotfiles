@@ -243,6 +243,27 @@ PS_KEYS='
   refute_output --partial 'Exception'
 }
 
+@test "interactive pwsh completes proj and binds Tab to the menu" {
+  # The loader runs inside the startup's own loader function, so this is the
+  # one place that proves a completer still works once startup has finished.
+  # PROJECTS_DIR is set in the script: the startup derives its own from the
+  # checkout's parent, which for /dotfiles is nothing.
+  ps_startup_interactive '
+    $env:PROJECTS_DIR = "/tmp/projects"
+    $line = "proj al"
+    $found = (TabExpansion2 $line $line.Length).CompletionMatches.CompletionText
+    Write-Output "choices=[$($found -join ",")]"
+    Get-PSReadLineKeyHandler -Bound | Where-Object Key -eq "Tab" |
+      ForEach-Object { Write-Output "key:Tab=$($_.Function)" }
+    Write-Output "helpers=$(@(Get-Command Get-ProjRoot, Import-Completer -ErrorAction Ignore).Count)"
+  ' 'mkdir -p /tmp/projects/alpha /tmp/projects/alps /tmp/projects/beta'
+  assert_success
+  assert_line --partial 'choices=[alpha/,alps/]'
+  assert_line --partial 'key:Tab=MenuComplete'
+  assert_line --partial 'helpers=0'
+  refute_output --partial 'Exception'
+}
+
 @test "interactive pwsh loads the startup without PSReadLine" {
   # PSReadLine is moved out of pwsh's own module directory, so neither the
   # host nor the startup can load it.

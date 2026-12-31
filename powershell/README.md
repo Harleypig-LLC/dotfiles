@@ -34,6 +34,12 @@ change, and `install-prereqs` runs it as one of the dotfiles steps.
 [startup]: ../ps-startup.ps1
 [system]: ../ps-startup-system.ps1
 
+## Tab completion
+
+`gh`, `docker`, `ghx` and `proj` complete with `Tab`, which lists the choices
+as a menu. The completers and how to regenerate the vendored ones are in
+[`completions/`](completions/README.md).
+
 ## Windows prerequisites: `install-prereqs`
 
 Run this first on a fresh Windows machine, before the profile is wired. It
