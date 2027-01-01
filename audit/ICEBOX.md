@@ -261,4 +261,61 @@ completions, the inputrc / run-help marker and the check-dotfiles port.
 When one of them is needed on Windows, file that one port as a small
 sub-issue of the epic.
 
+## Microsoft Coreutils for Windows: rejected
+
+**Revisit if** Git for Windows stops being a prerequisite here, or the
+project leaves preview with `sed` and `awk` and a PowerShell integration
+that does not rewrite the profile.
+
+Rejected in [#802](https://github.com/Harleypig-LLC/dotfiles/issues/802),
+2027-01-01: [microsoft/coreutils][coreutils], Microsoft's preview build of
+the Rust uutils coreutils, findutils and grep as one multi-call binary
+(`winget install Microsoft.Coreutils`). Judged at v2026.9.3 from its README,
+release notes and installer source. It was not installed, so everything
+below is read from those, not observed.
+
+It adds little:
+
+* **Already covered.** `C:\Program Files\Git\usr\bin` is on the Windows
+  `PATH`, so pwsh already finds GNU `grep`, `find`, `sort` and `ls` from Git
+  for Windows.
+* **Missing pieces.** It ships no `sed` or `awk`, and no `chmod`, `chown`,
+  `kill`, `timeout` or `uname`, so Git's tools stay necessary.
+* **The one gain.** Interactive pwsh would run the real `ls`, `cat`, `cp`,
+  `mv` and `rm` instead of the PowerShell aliases, with glob and quoting
+  handling. That covers typed lines only: in scripts and functions the
+  aliases still win.
+
+It interferes in several places:
+
+* **Profile wiring.** Its installer writes a block of about 200 lines into
+  `Documents\PowerShell\Microsoft.PowerShell_profile.ps1`, the per-host file
+  [#794](https://github.com/Harleypig-LLC/dotfiles/pull/794) removed in
+  favour of a one-line `profile.ps1`. `powershell/ps-profile.ps1` would leave
+  the block alone, but the profile would no longer be the one line
+  `powershell/README.md` describes.
+* **Line editing.** The block replaces `PSConsoleHostReadLine` and rewrites
+  each typed line before it runs. Its repo does not say how that behaves
+  with vi mode, the history handler or `Ctrl+x l`, all set in
+  `powershell/startup/010-general.ps1`.
+* **Startup aliases.** `grep` and `g` are aliases to `Invoke-Grep` there.
+  The rewriter swaps any coreutils name in a typed line, so a typed `grep`
+  would likely bypass the wrapper; `l` would stay `Get-ChildItem` while `ls`
+  became the coreutils one.
+* **PATH.** It puts its `bin` at the front of the machine `PATH`, ahead of
+  System32 and Git's tools. pwsh, cmd and anything they start would get the
+  uutils `find`, `sort` and `grep` instead of the GNU ones. Git Bash is
+  unaffected: it puts its own directories first.
+* **Behaviour differences.** There is no `/dev/null` (it wants `NUL`), some
+  tools print backslash paths, and creating a symlink needs Developer Mode
+  or elevation.
+* **`Install-Prereqs.ps1`.** Its machine `PATH` step would meet the new
+  front entry. Whether it would leave that entry alone was not checked.
+
+To try it without touching this setup: the installer offers "Do not
+integrate with PowerShell" and an optional `PATH` task. With both off it
+only places `coreutils.exe` under `Program Files`. Whether a silent winget
+install allows those choices is not stated in its repo.
+
+[coreutils]: https://github.com/microsoft/coreutils
 [i387]: https://github.com/Harleypig-LLC/dotfiles/issues/387
