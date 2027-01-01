@@ -274,16 +274,24 @@ the Rust uutils coreutils, findutils and grep as one multi-call binary
 release notes and installer source. It was not installed, so everything
 below is read from those, not observed.
 
-It adds little:
+**Corrected 2027-01-01.** The first version of this entry said Git for
+Windows already puts GNU `grep`, `find`, `sort` and `ls` on pwsh's `PATH`.
+That is wrong: it was checked from Git Bash, which adds those directories
+itself. The rejection was decided on the wrong version and has not been
+re-examined since.
 
-* **Already covered.** `C:\Program Files\Git\usr\bin` is on the Windows
-  `PATH`, so pwsh already finds GNU `grep`, `find`, `sort` and `ls` from Git
-  for Windows.
-* **Missing pieces.** It ships no `sed` or `awk`, and no `chmod`, `chown`,
-  `kill`, `timeout` or `uname`, so Git's tools stay necessary.
-* **The one gain.** Interactive pwsh would run the real `ls`, `cat`, `cp`,
-  `mv` and `rm` instead of the PowerShell aliases, with glob and quoting
-  handling. That covers typed lines only: in scripts and functions the
+What it would add in pwsh:
+
+* **Tools pwsh does not have.** Only `C:\Program Files\Git\cmd` is on the
+  Windows `PATH`, and it holds `git` alone. In pwsh on the workstation there
+  is no `grep`, `ls`, `diff`, `sed`, `awk` or `less`, and `find` and `sort`
+  are the Windows ones. Coreutils would supply `grep`, `find`, `xargs`,
+  `sort` and the rest of its set there.
+* **Still missing.** It ships no `sed`, `awk`, `less` or `diff`, and no
+  `chmod`, `chown`, `kill`, `timeout` or `uname`.
+* **Typed lines only, for the aliased names.** Interactive pwsh would run
+  the real `ls`, `cat`, `cp`, `mv` and `rm` instead of the PowerShell
+  aliases, with glob and quoting handling. In scripts and functions the
   aliases still win.
 
 It interferes in several places:
@@ -298,14 +306,15 @@ It interferes in several places:
   each typed line before it runs. Its repo does not say how that behaves
   with vi mode, the history handler or `Ctrl+x l`, all set in
   `powershell/startup/010-general.ps1`.
-* **Startup aliases.** `grep` and `g` are aliases to `Invoke-Grep` there.
-  The rewriter swaps any coreutils name in a typed line, so a typed `grep`
-  would likely bypass the wrapper; `l` would stay `Get-ChildItem` while `ls`
-  became the coreutils one.
+* **Startup aliases.** That file makes `grep` and `g` aliases to
+  `Invoke-Grep` wherever an external `grep` is on `PATH`, which coreutils
+  would make true. The rewriter swaps any coreutils name in a typed line, so
+  a typed `grep` would likely bypass the wrapper; `l` would stay
+  `Get-ChildItem` while `ls` became the coreutils one.
 * **PATH.** It puts its `bin` at the front of the machine `PATH`, ahead of
-  System32 and Git's tools. pwsh, cmd and anything they start would get the
-  uutils `find`, `sort` and `grep` instead of the GNU ones. Git Bash is
-  unaffected: it puts its own directories first.
+  System32. pwsh, cmd and anything they start would get the uutils `find`
+  and `sort` in place of the Windows ones. Git Bash is unaffected: it puts
+  its own directories first.
 * **Behaviour differences.** There is no `/dev/null` (it wants `NUL`), some
   tools print backslash paths, and creating a symlink needs Developer Mode
   or elevation.
