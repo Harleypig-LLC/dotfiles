@@ -44,5 +44,6 @@ function Import-Completer {
 
 Import-Completer -Name gh
 Import-Completer -Name docker
+Import-Completer -Name git
 Import-Completer -Name ghx -Command gh
 Import-Completer -Name proj -Command ''

@@ -36,7 +36,7 @@ change, and `install-prereqs` runs it as one of the dotfiles steps.
 
 ## Tab completion
 
-`gh`, `docker`, `ghx` and `proj` complete with `Tab`, which lists the choices
+`gh`, `docker`, `git`, `ghx` and `proj` complete with `Tab`, which lists the choices
 as a menu. The completers and how to regenerate the vendored ones are in
 [`completions/`](completions/README.md).
 
