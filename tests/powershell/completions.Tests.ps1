@@ -33,6 +33,7 @@ Describe 'PowerShell completions' {
     function Global:proj { }
     function Global:gh { }
     function Global:ghx { }
+    function Global:git { }
 
     # Loads the startup module as ps-startup.ps1 does: dot-sourced inside a
     # function, with the two variables it reads.
@@ -69,8 +70,8 @@ Describe 'PowerShell completions' {
 
   AfterAll {
     $env:PROJECTS_DIR = $script:savedProjects
-    Remove-Item -Path Function:proj, Function:gh, Function:ghx -ErrorAction Ignore
-    Remove-Variable -Name ghAskedAbout -Scope Global -ErrorAction Ignore
+    Remove-Item -Path Function:proj, Function:gh, Function:ghx, Function:git -ErrorAction Ignore
+    Remove-Variable -Name ghAskedAbout, gitAskedAbout -Scope Global -ErrorAction Ignore
   }
 
   Describe 'the loader' {
@@ -188,6 +189,79 @@ Describe 'PowerShell completions' {
       } finally {
         $env:PROJECTS_DIR = $script:projects
       }
+    }
+  }
+
+  # posh-git is a stub module here, first on the module path: it offers the
+  # fixed words that start with the last word typed, and records the command
+  # line it was asked about. Each case starts from a session that has not
+  # completed a git command yet.
+  Describe 'git' {
+    BeforeAll {
+      $script:savedModulePath = $env:PSModulePath
+      $script:modules = Join-Path -Path $TestDrive -ChildPath 'modules'
+      $script:empty = Join-Path -Path $TestDrive -ChildPath 'no-modules'
+      # PowerShell's own modules stay reachable; the user's, where a real
+      # posh-git may be installed, do not.
+      $script:builtIn = Join-Path -Path $PSHOME -ChildPath 'Modules'
+      $stub = Join-Path -Path $script:modules -ChildPath 'posh-git'
+      [IO.Directory]::CreateDirectory($stub) | Out-Null
+      [IO.Directory]::CreateDirectory($script:empty) | Out-Null
+      [IO.File]::WriteAllText((Join-Path $stub 'posh-git.psm1'), @'
+function Expand-GitCommand {
+  param ([string]$Line)
+
+  $global:gitAskedAbout = $Line
+  $word = ($Line -split ' ')[-1]
+  'checkout', 'cherry-pick', 'commit' | Where-Object { $_ -like "$word*" }
+}
+'@)
+    }
+
+    BeforeEach {
+      Remove-Module -Name posh-git -Force -ErrorAction Ignore
+      $global:gitAskedAbout = $null
+      $env:PSModulePath = $script:modules, $script:builtIn -join [IO.Path]::PathSeparator
+      Import-Startup
+    }
+
+    AfterAll {
+      Remove-Module -Name posh-git -Force -ErrorAction Ignore
+      $env:PSModulePath = $script:savedModulePath
+    }
+
+    It 'does not import posh-git at startup' {
+      Get-Module -Name posh-git | Should -BeNullOrEmpty
+    }
+
+    It 'imports posh-git on the first Tab and offers its choices' {
+      Get-Choice 'git ch' | Should -Be 'checkout', 'cherry-pick'
+      Get-Module -Name posh-git | Should -Not -BeNullOrEmpty
+    }
+
+    It 'imports posh-git into the session, not into the completer' {
+      Get-Choice 'git ch' | Out-Null
+      Get-Command -Name Expand-GitCommand -ErrorAction Ignore | Should -Not -BeNullOrEmpty
+    }
+
+    It 'hands posh-git the line up to the cursor, with its trailing space' {
+      Get-Choice 'git checkout ' | Out-Null
+      $global:gitAskedAbout | Should -BeExactly 'git checkout '
+    }
+
+    It 'offers nothing and records no error where posh-git is not installed' {
+      $env:PSModulePath = $script:empty, $script:builtIn -join [IO.Path]::PathSeparator
+      $Error.Clear()
+      Get-Choice 'git ch' | Should -BeNullOrEmpty
+      $Error.Count | Should -Be 0
+      Get-Module -Name posh-git | Should -BeNullOrEmpty
+    }
+
+    It 'looks for a missing posh-git once in a session' {
+      $env:PSModulePath = $script:empty, $script:builtIn -join [IO.Path]::PathSeparator
+      Get-Choice 'git ch' | Out-Null
+      $env:PSModulePath = $script:modules, $script:builtIn -join [IO.Path]::PathSeparator
+      Get-Choice 'git ch' | Should -BeNullOrEmpty
     }
   }
 }

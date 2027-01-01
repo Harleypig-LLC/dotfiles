@@ -88,6 +88,11 @@
       "install": [{ "manager": "psgallery", "id": "Pester" }]
     },
     {
+      "name": "posh-git",
+      "why": "git's Tab completion in pwsh comes from this module (powershell/completions/git.ps1:`Import-Module -Name posh-git`); git emits none for PowerShell.",
+      "install": [{ "manager": "psgallery", "id": "posh-git" }]
+    },
+    {
       "name": "docker-desktop",
       "why": "The docker_image pre-commit hooks (.pre-commit-config.yaml:`language: docker_image`) and bin/docker_wrapper (bin/docker_wrapper:`exec docker run`) run docker.",
       "command": "docker",

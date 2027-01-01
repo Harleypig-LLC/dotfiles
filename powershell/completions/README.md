@@ -9,6 +9,7 @@ in an interactive session, each only where its tool is on `PATH`, and binds
 |------|-----------|------|
 | `gh.ps1` | `gh` | vendored: `gh completion -s powershell` |
 | `docker.ps1` | `docker` | vendored: `docker completion powershell` |
+| `git.ps1` | `git` | first-party: loads the posh-git module |
 | `ghx.ps1` | `ghx` | first-party |
 | `proj.ps1` | `proj` | first-party |
 
@@ -37,8 +38,9 @@ session without the file having to say so.
 
 ## First-party
 
-`ghx` and `proj` are ours, so there is nothing to generate and they are
-edited by hand. Each mirrors its bash counterpart in `config/completions`:
+`ghx`, `proj` and `git` are ours, so there is nothing to generate and they
+are edited by hand. The first two mirror their bash counterparts in
+`config/completions`:
 
 * `proj.ps1` offers the directories under `$PROJECTS_DIR`, and a nested
   project root by the start of its last component.
@@ -46,9 +48,17 @@ edited by hand. Each mirrors its bash counterpart in `config/completions`:
   to gh's completer, so it must load after `gh.ps1`. On the first word it
   adds the scope names and ghx's own options.
 
+`git.ps1` is different: git emits no completion for PowerShell, so the
+choices come from the [posh-git](https://github.com/dahlbyk/posh-git) module,
+which `win-prereqs.json` installs. Importing it takes long enough to feel, so
+`git.ps1` imports it the first time `Tab` is pressed after `git`, not at shell
+start. That first `Tab` is slow; the rest are not. Only the completion is
+used: the prompt stays the one in `startup/prompt.ps1`, because posh-git
+replaces only PowerShell's default prompt. Where the module is not installed,
+`git` completes file names and nothing is reported.
+
 ## Not here
 
-* **git** has no PowerShell completion of its own.
 * **npm**, **cargo** and **poetry** emit none for PowerShell.
 
 [loader]: ../startup/completions.ps1

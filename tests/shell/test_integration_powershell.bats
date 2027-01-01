@@ -256,11 +256,17 @@ PS_KEYS='
     Get-PSReadLineKeyHandler -Bound | Where-Object Key -eq "Tab" |
       ForEach-Object { Write-Output "key:Tab=$($_.Function)" }
     Write-Output "helpers=$(@(Get-Command Get-ProjRoot, Import-Completer -ErrorAction Ignore).Count)"
+    $Error.Clear()
+    $line = "git ch"
+    TabExpansion2 $line $line.Length | Out-Null
+    Write-Output "poshgit=$([bool](Get-Module posh-git)) errors=$($Error.Count)"
   ' 'mkdir -p /tmp/projects/alpha /tmp/projects/alps /tmp/projects/beta'
   assert_success
   assert_line --partial 'choices=[alpha/,alps/]'
   assert_line --partial 'key:Tab=MenuComplete'
   assert_line --partial 'helpers=0'
+  # The image has git and no posh-git: Tab after git must stay quiet.
+  assert_line --partial 'poshgit=False errors=0'
   refute_output --partial 'Exception'
 }
 
