@@ -821,6 +821,104 @@ PS
   assert_line 'prompt=fixture-prompt'
 }
 
+@test "pwsh startup records no error, with or without a tty" {
+  # The image has none of the optional tools, so every module that looks for
+  # one takes its "absent" path here.
+  ps_startup 'Write-Output "errors=$($Error.Count)"; $Error'
+  assert_success
+  assert_line 'errors=0'
+
+  ps_startup_interactive 'Write-Output "errors=$($Error.Count)"; $Error'
+  assert_success
+  assert_line --partial 'errors=0'
+}
+
+@test "pwsh startup sets the less options and colours where less is" {
+  ps_startup '
+    Write-Output "less=$env:LESS"
+    Write-Output "bold=$($env:LESS_TERMCAP_md -replace "`e", "\e")"
+    Write-Output "off=$($env:LESS_TERMCAP_me -replace "`e", "\e")"
+    Write-Output "hist=[$env:LESSHISTFILE]"
+    Write-Output "open=[$env:LESSOPEN]"
+  ' "STUBS=less $STUB_PREP"
+  assert_success
+  assert_line --regexp '^less=--hilite-search .*--quit-if-one-screen .*--incsearch$'
+  assert_line 'bold=\e[95m'
+  assert_line 'off=\e[0m'
+  assert_line 'hist=[]'
+  assert_line 'open=[]'
+}
+
+@test "pwsh startup puts the less history under XDG_CACHE_HOME when set" {
+  ps_startup '
+    Write-Output "hist=$env:LESSHISTFILE"
+    Write-Output "open=$env:LESSOPEN"
+  ' "STUBS='less lesspipe.sh' $STUB_PREP
+    export XDG_CACHE_HOME=/tmp/cache"
+  assert_success
+  assert_line 'hist=/tmp/cache/less/history'
+  assert_line 'open=|lesspipe.sh %s'
+}
+
+@test "pwsh startup sets nothing for less where less is absent" {
+  ps_startup 'Write-Output "less=[$env:LESS$env:LESS_TERMCAP_md]"' \
+    'rm -f "$(command -v less)"; ! command -v less'
+  assert_success
+  assert_line 'less=[]'
+}
+
+# A copy of the startup at /tmp/proj/dotfiles with a dotvim checkout beside
+# it: /dotfiles itself sits at the root, where the startup has no
+# PROJECTS_DIR.
+VIM_PREP='
+  mkdir -p /tmp/proj/dotfiles /tmp/proj/dotvim
+  cp -r /dotfiles/ps-startup.ps1 /dotfiles/powershell /tmp/proj/dotfiles/
+  touch /tmp/proj/dotvim/.vimrc
+'
+
+@test "pwsh startup points vim at a dotvim checkout beside the repo" {
+  ps_profile_run '
+    . /tmp/proj/dotfiles/ps-startup.ps1
+    Write-Output "dotvim=$env:XDG_DOTVIM"
+    Write-Output "init=$env:VIMINIT"
+    Write-Output "config=$env:VIMCONFIG"
+    Write-Output "coc=[$env:COC_DATA_HOME]"
+    Write-Output "errors=$($Error.Count)"
+  ' "$VIM_PREP"
+  assert_success
+  assert_line 'dotvim=/tmp/proj/dotvim'
+  assert_line 'init=source $XDG_DOTVIM/.vimrc'
+  assert_line 'config=/tmp/proj/dotvim/.vim'
+  assert_line 'coc=[]'
+  assert_line 'errors=0'
+}
+
+@test "pwsh startup sets CoC data under XDG_DATA_HOME when set" {
+  ps_profile_run '
+    . /tmp/proj/dotfiles/ps-startup.ps1
+    Write-Output "coc=$env:COC_DATA_HOME"
+  ' "$VIM_PREP export XDG_DATA_HOME=/tmp/data"
+  assert_success
+  assert_line 'coc=/tmp/data/vim'
+}
+
+@test "pwsh startup sets nothing for vim where dotvim is not cloned" {
+  # Once with no dotvim beside the checkout, once with the checkout at the
+  # root.
+  ps_profile_run '
+    . /tmp/proj/dotfiles/ps-startup.ps1
+    Write-Output "vim=[$env:XDG_DOTVIM$env:VIMINIT$env:VIMCONFIG]"
+    Write-Output "errors=$($Error.Count)"
+  ' "$VIM_PREP rm -r /tmp/proj/dotvim"
+  assert_success
+  assert_line 'vim=[]'
+  assert_line 'errors=0'
+
+  ps_startup 'Write-Output "vim=[$env:XDG_DOTVIM$env:VIMINIT$env:VIMCONFIG]"'
+  assert_success
+  assert_line 'vim=[]'
+}
+
 @test "pwsh startup adds no Python user-scripts entry where none exists" {
   ps_startup '
     $env:PATH -split [IO.Path]::PathSeparator |

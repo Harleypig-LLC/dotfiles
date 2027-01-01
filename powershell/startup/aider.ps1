@@ -1,4 +1,5 @@
-if (Get-Command aider -ErrorAction SilentlyContinue) {
+# Ignore, not SilentlyContinue: a miss must leave no record in $Error.
+if (Get-Command aider -ErrorAction Ignore) {
     $envFilePath = "$env:DOTFILES\aider.env"
 
     if (Test-Path $envFilePath) {
